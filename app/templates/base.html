@@ -1,28 +1,100 @@
-<!doctype html>
-<html lang="zh-Hant">
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% include '_head.html' %}
   <title>{% block title %}校園二手書媒合平台{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
-  <header class="nav">
-    <a class="logo" href="{{ url_for('search.index') }}">📚 校園二手書</a>
-    {% if current_user.is_authenticated %}
-    <nav>
-      <a href="{{ url_for('search.index') }}">首頁</a>
-      <span class="muted">我要賣書・我的刊登・聊聊（建置中）</span>
-    </nav>
-    <div class="user">{{ current_user.nickname }}{% if current_user.is_admin %}（管理者）{% endif %}
-      <a href="{{ url_for('auth.logout') }}">登出</a></div>
+<body class="bg-surface text-on-surface font-body min-h-screen flex flex-col">
+{% set nav = [('search.index','首頁'),('listing.new','我要賣書'),('listing.mine','我的刊登'),('search.favorites','我的收藏'),('chat.inbox','聊聊')] %}
+{% set active = active_nav|default(request.endpoint) %}
+  <header class="sticky top-0 z-30 bg-header-bg text-on-header border-b border-header-hover shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-6">
+        <a href="{{ url_for('search.index') }}" class="flex items-center gap-2 shrink-0 text-on-header hover:opacity-90">
+          <img src="{{ url_for('static', filename='img/mascot.png') }}" alt="" class="w-8 h-8 object-contain">
+          <span class="font-headline text-headline-sm whitespace-nowrap">校園二手書媒合平台</span>
+        </a>
+        {% if current_user.is_authenticated and not current_user.is_admin %}
+        <form action="{{ safe_url('search.search') }}" class="hidden md:flex items-center w-64 lg:w-80 relative">
+          <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none">search</span>
+          <input type="search" name="q" value="{{ request.args.get('q','') }}" placeholder="輸入書名、ISBN、課程或教授" aria-label="搜尋課本"
+                 class="w-full pl-9 pr-3 py-1.5 rounded-full bg-surface-container-lowest border border-transparent text-body-md text-on-surface placeholder:text-on-surface-variant focus:ring-2 focus:ring-primary-container focus:border-primary">
+        </form>
+        {% endif %}
+      </div>
+
+      {% if current_user.is_authenticated and not current_user.is_admin %}
+      <nav aria-label="主要導覽" class="hidden lg:flex items-center gap-1">
+        {% for ep, label in nav %}
+        <a href="{{ safe_url(ep) }}" {% if active == ep %}aria-current="page"{% endif %}
+           class="px-3 py-2 rounded-full text-label-lg font-label {% if active == ep %}bg-primary text-on-primary{% else %}text-on-header/90 hover:text-on-header hover:bg-header-hover{% endif %}">{{ label }}</a>
+        {% endfor %}
+      </nav>
+      {% endif %}
+
+      <div class="flex items-center gap-2">
+        {% if current_user.is_authenticated %}
+        <div class="relative">
+          <button id="userMenuBtn" type="button" aria-expanded="false" aria-haspopup="true"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-header-hover bg-header-hover/60 hover:bg-header-hover">
+            <span class="material-symbols-outlined text-[18px] text-primary-container">account_circle</span>
+            <span class="font-label text-label-lg">{{ current_user.nickname }}</span>
+            <span class="material-symbols-outlined text-[18px] text-on-header/80">expand_more</span>
+          </button>
+          <div id="userMenuDropdown" hidden class="absolute right-0 mt-2 w-36 bg-surface-container-lowest border border-border-warm rounded shadow-sm py-1 z-40">
+            <a href="{{ url_for('auth.logout') }}" class="flex items-center gap-2 px-3 py-2 text-body-md text-on-surface hover:bg-surface-container-low">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant">logout</span>登出</a>
+          </div>
+        </div>
+        {% if not current_user.is_admin %}
+        <button id="mobileMenuBtn" type="button" aria-label="開啟選單"
+                class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-header-hover text-on-header hover:bg-header-hover">
+          <span class="material-symbols-outlined text-[22px]">menu</span>
+        </button>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+    {% if current_user.is_authenticated and not current_user.is_admin %}
+    <div id="mobileNav" hidden class="lg:hidden border-t border-header-hover bg-header-bg px-4 py-3 flex flex-col gap-2">
+      <form action="{{ safe_url('search.search') }}" class="md:hidden">
+        <input type="search" name="q" placeholder="輸入書名、ISBN、課程或教授" class="w-full px-3 py-2 rounded-full text-on-surface text-body-md border-0">
+      </form>
+      {% for ep, label in nav %}
+      <a href="{{ safe_url(ep) }}" class="px-3 py-2 rounded-full font-label text-label-lg {% if active == ep %}bg-primary text-on-primary{% else %}text-on-header/90 hover:bg-header-hover{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
     {% endif %}
   </header>
-  <main class="container">
+
+  <main class="flex-1">
     {% with msgs = get_flashed_messages(with_categories=true) %}
-      {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+    {% if msgs %}
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-4 flex flex-col gap-2">
+      {% for cat, m in msgs %}
+      <div class="flex items-center gap-2 px-4 py-2.5 rounded border {% if cat == 'error' %}bg-error-container border-error/30 text-on-error-container{% else %}bg-primary-container border-primary/20 text-on-primary-container{% endif %} text-body-md">
+        <span class="material-symbols-outlined text-[18px]">{% if cat == 'error' %}error{% else %}check_circle{% endif %}</span>{{ m }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
+
+  <footer class="border-t border-border-warm bg-surface-container-low/70">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 text-body-sm text-on-surface-variant flex flex-wrap justify-between gap-2">
+      <span>© 2026 校園二手書媒合平台・靜宜資管第九組</span>
+      <span>校園面交・當面付款・不經平台金流</span>
+    </div>
+  </footer>
+
+  <script>
+    const tog = (b, p) => { const btn = document.getElementById(b), pan = document.getElementById(p);
+      if (!btn || !pan) return; btn.addEventListener('click', e => { e.stopPropagation(); pan.hidden = !pan.hidden;
+        btn.setAttribute('aria-expanded', String(!pan.hidden)); }); };
+    tog('userMenuBtn', 'userMenuDropdown'); tog('mobileMenuBtn', 'mobileNav');
+    document.addEventListener('click', () => { const d = document.getElementById('userMenuDropdown'); if (d) d.hidden = true; });
+  </script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

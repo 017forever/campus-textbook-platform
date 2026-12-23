@@ -1,14 +1,18 @@
-{% extends 'base.html' %}
-{% block title %}登入｜校園二手書媒合平台{% endblock %}
-{% block content %}
-<div class="card narrow">
-  <h1>登入</h1>
-  {% if error %}<p class="error">{{ error }}</p>{% endif %}
-  <form method="post">
-    <label>Email<input type="email" name="email" required autofocus></label>
-    <label>密碼<input type="password" name="password" required></label>
-    <button class="btn primary" type="submit">登入</button>
-  </form>
-  <p class="muted">還沒有帳號？<a href="{{ url_for('auth.register') }}">註冊</a></p>
-</div>
+{% extends 'auth/_layout.html' %}
+{% from 'auth/_field.html' import field %}
+{% set tab = 'login' %}{% set tip = '歡迎回來～今天要找哪本書呀？' %}
+{% block title %}登入 — 校園二手書媒合平台{% endblock %}
+{% block form %}
+<h2 class="font-headline text-headline-md mb-1">歡迎回來</h2>
+<p class="text-body-md text-on-surface-variant mb-5">使用學校 Email 登入</p>
+{% if error %}
+<div class="flex items-center gap-2 mb-4 px-3.5 py-2.5 rounded bg-error-container text-on-error-container text-body-md">
+  <span class="material-symbols-outlined text-[18px]">error</span>{{ error }}</div>
+{% endif %}
+<form method="post" class="flex flex-col gap-4">
+  {{ field('Email', 'email', 'email', request.form.get('email',''), attrs='required autofocus autocomplete="email"') }}
+  {{ field('密碼', 'password', 'password', attrs='required autocomplete="current-password"') }}
+  <button type="submit" class="mt-2 w-full py-3 rounded-full bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg">登入</button>
+</form>
+<p class="mt-5 text-center text-body-md text-on-surface-variant">還沒有帳號？<a href="{{ url_for('auth.register') }}" class="text-primary font-label hover:underline">註冊</a></p>
 {% endblock %}

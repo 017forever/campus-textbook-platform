@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 圖示字型（自行託管，不依賴外部 CDN）：Material Symbols Rounded，圓圓的比較可愛 */
+@font-face {
+  font-family: 'Material Symbols Rounded';
+  font-style: normal; font-weight: 100 700; font-display: block;
+  src: url('../fonts/material-symbols-rounded.woff2') format('woff2');
+}
+.material-symbols-outlined {
+  font-family: 'Material Symbols Rounded'; font-weight: normal; font-style: normal;
+  letter-spacing: normal; text-transform: none; word-wrap: normal; -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga';
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+.material-symbols-outlined.filled { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+/* 補充樣式：在 Stitch 設計稿的基礎上，加一點可愛感 */
+.material-symbols-outlined { display:inline-block; width:1em; height:1em; line-height:1 !important; box-sizing:content-box; overflow:hidden; white-space:nowrap; direction:ltr; vertical-align:middle; }
+[hidden] { display:none !important; }
+
+/* 米白底加上很淡的圓點，像筆記本紙張 */
+body { background-image: radial-gradient(#E2DDD4 1px, transparent 1px); background-size: 22px 22px; }
+
+/* 標題底下的手繪感螢光筆底線 */
+.cute-title { background: linear-gradient(transparent 62%, #E9F0D8 62%); padding: 0 4px; }
+
+/* 書卡：滑過去輕輕浮起 */
+.book-card { transition: transform .18s ease, box-shadow .18s ease; }
+.book-card:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(92,64,51,.12); }
+
+/* 小書本角色與對話泡泡 */
+.mascot { animation: bob 3.2s ease-in-out infinite; }
+@keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
+.bubble { position: relative; }
+.bubble::after { content:''; position:absolute; right:-7px; top:50%; transform:translateY(-50%) rotate(45deg);
+  width:12px; height:12px; background:inherit; border-right:1px solid #E2DDD4; border-top:1px solid #E2DDD4; }
+.bubble.left::after { right:auto; left:-7px; transform:translateY(-50%) rotate(225deg); }
+@media (prefers-reduced-motion: reduce) { .mascot { animation: none; } .book-card { transition: none; } }

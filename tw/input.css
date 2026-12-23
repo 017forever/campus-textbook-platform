@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---- 小書本角色與對話泡泡 ---- */
+@layer components {
+  .bubble { @apply relative bg-surface-container-lowest border border-border-warm rounded-lg px-4 py-2.5 shadow-sm text-body-md text-on-surface; }
+  .bubble::after { content:""; position:absolute; right:-7px; top:50%; width:12px; height:12px;
+    background:#fff; border-right:1px solid #E2DDD4; border-top:1px solid #E2DDD4; transform:translateY(-50%) rotate(45deg); }
+  .bubble-left::after { right:auto; left:-7px; border-right:0; border-top:0; border-left:1px solid #E2DDD4; border-bottom:1px solid #E2DDD4; }
+  .mascot-float { animation: mascot-float 3.2s ease-in-out infinite; }
+  .btn-primary { @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover transition-colors cursor-pointer; }
+  .btn-outline { @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded border border-primary text-primary font-label text-label-lg hover:bg-primary-container transition-colors cursor-pointer; }
+  .field { @apply w-full rounded bg-surface-container-lowest border border-outline-variant px-3 py-2.5 text-body-lg text-on-surface focus:border-primary focus:ring-1 focus:ring-primary; }
+  .card { @apply bg-surface-container-lowest border border-border-warm rounded-lg; }
+}
+@keyframes mascot-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
+@media (prefers-reduced-motion: reduce) { .mascot-float { animation: none } }

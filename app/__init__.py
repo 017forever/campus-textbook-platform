@@ -24,6 +24,19 @@ def create_app(config_class=Config):
     def load_user(uid):
         return db.session.get(Member, int(uid))
 
+    from flask import url_for
+    from werkzeug.routing import BuildError
+
+    @app.context_processor
+    def helpers():
+        def safe_url(endpoint, **kw):
+            """還沒做好的頁面先連到 #，避免整頁出錯。"""
+            try:
+                return url_for(endpoint, **kw)
+            except BuildError:
+                return '#'
+        return dict(safe_url=safe_url)
+
     # 控制類別（SDD 設計類別圖的 6 個控制器）
     from .controllers.auth import bp as auth_bp              # 帳號控制器
     from .controllers.search import bp as search_bp          # 書籍查詢控制器

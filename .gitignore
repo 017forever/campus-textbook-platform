@@ -6,3 +6,4 @@ instance/
 app/static/uploads/*
 !app/static/uploads/.gitkeep
 .venv/
+node_modules/

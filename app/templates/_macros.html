@@ -1,0 +1,46 @@
+{# 小書本角色＋對話泡泡。size: sm（標題旁）/ lg（空狀態、成功畫面） #}
+{% macro mascot(text, size='sm', side='right') -%}
+<div class="flex items-center gap-3 shrink-0 {% if side == 'left' %}flex-row-reverse{% endif %}" aria-label="小書吉祥物">
+  <div class="bubble {% if side == 'left' %}left{% endif %} bg-surface-container-lowest border border-border-warm rounded-lg {% if size == 'lg' %}px-5 py-3 text-body-lg{% else %}px-3.5 py-2 text-body-md{% endif %} shadow-sm max-w-[240px] text-on-surface">{{ text }}</div>
+  <img src="{{ url_for('static', filename='img/mascot.png') }}" alt="小書吉祥物"
+       class="mascot object-contain {% if size == 'lg' %}w-32 h-32 sm:w-36 sm:h-36{% else %}w-16 h-16 sm:w-20 sm:h-20{% endif %}">
+</div>
+{%- endmacro %}
+
+{# 頁面標題列：左邊標題、右邊小書本 #}
+{% macro page_header(title, tip, subtitle=None) -%}
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="font-headline text-headline-lg text-on-surface"><span class="cute-title">{{ title }}</span></h1>
+    {% if subtitle %}<p class="text-body-md text-on-surface-variant mt-1">{{ subtitle }}</p>{% endif %}
+  </div>
+  {{ mascot(tip, side='left') }}
+</div>
+{%- endmacro %}
+
+{% macro grade_badge(g) -%}
+{% if g %}<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-grade-{{ g|lower }}-bg text-grade-{{ g|lower }}-text font-label text-label-sm shrink-0">{{ g }} 級</span>{% endif %}
+{%- endmacro %}
+
+{% macro book_card(l) -%}
+<a href="{{ safe_url('search.detail', listing_id=l.id) }}" class="book-card group flex flex-col h-full bg-surface-container-lowest border border-border-warm rounded-lg overflow-hidden">
+  <div class="aspect-[4/3] bg-surface-container-low overflow-hidden flex items-center justify-center">
+    {% if l.cover %}<img src="{{ url_for('static', filename=l.cover) }}" alt="{{ l.book.title }}" class="w-full h-full object-cover">
+    {% else %}<span class="material-symbols-outlined text-[48px] text-outline">menu_book</span>{% endif %}
+  </div>
+  <div class="p-4 flex flex-col flex-1 justify-between gap-3">
+    <div class="flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        {{ grade_badge(l.assessment.grade if l.assessment else None) }}
+        {% set ct = l.course_tags[0] if l.course_tags else None %}
+        <span class="text-body-sm text-on-surface-variant truncate">{% if ct %}{{ ct.school }}／{{ ct.course }}{% endif %}</span>
+      </div>
+      <h3 class="font-title text-title-md text-on-surface line-clamp-2 group-hover:text-primary">{{ l.book.title }}</h3>
+    </div>
+    <div class="flex items-baseline gap-2 pt-2 border-t border-dashed border-outline-variant tabular-nums">
+      <span class="font-title text-title-lg text-price-accent">NT$ {{ '{:,}'.format(l.price) }}</span>
+      {% if l.book.list_price %}<span class="text-body-sm text-on-surface-variant line-through">NT$ {{ '{:,}'.format(l.book.list_price) }}</span>{% endif %}
+    </div>
+  </div>
+</a>
+{%- endmacro %}

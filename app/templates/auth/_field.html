@@ -1,0 +1,19 @@
+{% macro field(label, name, type='text', value='', error=None, hint=None, attrs='') -%}
+<label class="flex flex-col gap-1.5">
+  <span class="font-label text-label-lg text-on-surface">{{ label }}</span>
+  <input type="{{ type }}" name="{{ name }}" value="{{ value }}" {{ attrs|safe }}
+         class="w-full px-3.5 py-2.5 rounded border {% if error %}border-error bg-error-container/30{% else %}border-outline-variant bg-surface-container-lowest{% endif %} text-body-lg focus:ring-2 focus:ring-primary-container focus:border-primary">
+  {% if error %}<span class="flex items-center gap-1 text-body-sm text-error"><span class="material-symbols-outlined text-[16px]">error</span>{{ error }}</span>
+  {% elif hint %}<span class="text-body-sm text-on-surface-variant">{{ hint }}</span>{% endif %}
+</label>
+{%- endmacro %}
+{% macro select(label, name, options, value='', error=None) -%}
+<label class="flex flex-col gap-1.5">
+  <span class="font-label text-label-lg text-on-surface">{{ label }}</span>
+  <select name="{{ name }}" required class="w-full px-3.5 py-2.5 rounded border {% if error %}border-error{% else %}border-outline-variant{% endif %} bg-surface-container-lowest text-body-lg focus:ring-2 focus:ring-primary-container focus:border-primary">
+    <option value="">請選擇</option>
+    {% for o in options %}<option {% if value == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+  </select>
+  {% if error %}<span class="flex items-center gap-1 text-body-sm text-error"><span class="material-symbols-outlined text-[16px]">error</span>{{ error }}</span>{% endif %}
+</label>
+{%- endmacro %}
