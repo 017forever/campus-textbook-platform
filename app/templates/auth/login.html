@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}登入｜校園二手書媒合平台{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>登入</h1>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post">
+    <label>Email<input type="email" name="email" required autofocus></label>
+    <label>密碼<input type="password" name="password" required></label>
+    <button class="btn primary" type="submit">登入</button>
+  </form>
+  <p class="muted">還沒有帳號？<a href="{{ url_for('auth.register') }}">註冊</a></p>
+</div>
+{% endblock %}

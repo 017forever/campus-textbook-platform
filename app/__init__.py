@@ -1,0 +1,38 @@
+import os
+from flask import Flask
+from .config import Config
+from .extensions import db, login_manager
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+
+def create_app(config_class=Config):
+    app = Flask(__name__)
+    app.config.from_object(config_class)
+    os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+
+    db.init_app(app)
+    login_manager.init_app(app)
+
+    from .models import Member
+
+    @login_manager.user_loader
+    def load_user(uid):
+        return db.session.get(Member, int(uid))
+
+    # 控制類別（SDD 設計類別圖的 6 個控制器）
+    from .controllers.auth import bp as auth_bp              # 帳號控制器
+    from .controllers.search import bp as search_bp          # 書籍查詢控制器
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(search_bp)
+
+    with app.app_context():
+        db.create_all()
+        from .seed import ensure_condition_tags
+        ensure_condition_tags()
+
+    return app

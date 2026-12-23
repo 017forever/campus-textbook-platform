@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block content %}
+<h1>最新上架</h1>
+{% if listings %}
+<div class="grid">
+  {% for l in listings %}
+  <div class="book-card">
+    {% if l.cover %}<img src="{{ url_for('static', filename=l.cover) }}" alt="{{ l.book.title }}">{% endif %}
+    <h3>{{ l.book.title }}</h3>
+    {% if l.assessment %}<span class="grade g{{ l.assessment.grade }}">{{ l.assessment.grade }}</span>{% endif %}
+    <p class="price">{{ l.price }} 元</p>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="muted">目前還沒有上架的書。</p>
+{% endif %}
+{% endblock %}

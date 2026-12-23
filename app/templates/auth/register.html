@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}註冊｜校園二手書媒合平台{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>註冊帳號</h1>
+  <form method="post">
+    <label>Email<input type="email" name="email" value="{{ form.get('email','') }}" required>
+      {% if errors.email %}<span class="error">{{ errors.email }}</span>{% endif %}</label>
+    <label>暱稱<input name="nickname" value="{{ form.get('nickname','') }}" required>
+      {% if errors.nickname %}<span class="error">{{ errors.nickname }}</span>{% endif %}</label>
+    <label>密碼（至少 8 碼）<input type="password" name="password" required>
+      {% if errors.password %}<span class="error">{{ errors.password }}</span>{% endif %}</label>
+    <label>確認密碼<input type="password" name="password2" required>
+      {% if errors.password2 %}<span class="error">{{ errors.password2 }}</span>{% endif %}</label>
+    <label>學校<select name="school" required><option value="">請選擇</option>
+      {% for s in schools %}<option {% if form.get('school')==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+      {% if errors.school %}<span class="error">{{ errors.school }}</span>{% endif %}</label>
+    <label>學系<select name="dept" required><option value="">請選擇</option>
+      {% for d in depts %}<option {% if form.get('dept')==d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+      {% if errors.dept %}<span class="error">{{ errors.dept }}</span>{% endif %}</label>
+    <button class="btn primary" type="submit">註冊</button>
+  </form>
+  <p class="muted">已經有帳號？<a href="{{ url_for('auth.login') }}">登入</a></p>
+</div>
+{% endblock %}
