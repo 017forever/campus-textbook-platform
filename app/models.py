@@ -156,7 +156,7 @@ class Listing(db.Model):
 
     @property
     def cover(self):
-        return self.photos[0].path if self.photos else None
+        return self.photos[0].url if self.photos else None
 
 
 class Photo(db.Model):
@@ -164,8 +164,14 @@ class Photo(db.Model):
     id = Col('照片ID', db.Integer, primary_key=True)
     listing_id = Col('刊登ID', db.Integer, db.ForeignKey('刊登.刊登ID'))
     part = Col('部位', db.String(20), default='書況')
-    path = Col('檔案路徑', db.String(255))
+    # 照片直接存進資料庫（BYTEA），Render 免費方案重新部署也不會遺失
+    data = db.deferred(Col('圖片資料', db.LargeBinary, nullable=False))
     listing = db.relationship('Listing', back_populates='photos')
+
+    @property
+    def url(self):
+        from flask import url_for
+        return url_for('photo.show', photo_id=self.id)
 
 
 class ConditionTag(db.Model):

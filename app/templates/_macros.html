@@ -25,7 +25,7 @@
 {% macro book_card(l) -%}
 <a href="{{ safe_url('search.detail', listing_id=l.id) }}" class="book-card group flex flex-col h-full bg-surface-container-lowest border border-border-warm rounded-lg overflow-hidden">
   <div class="aspect-[4/3] bg-surface-container-low overflow-hidden flex items-center justify-center">
-    {% if l.cover %}<img src="{{ url_for('static', filename=l.cover) }}" alt="{{ l.book.title }}" class="w-full h-full object-cover">
+    {% if l.cover %}<img src="{{ l.cover }}" alt="{{ l.book.title }}" class="w-full h-full object-cover">
     {% else %}<span class="material-symbols-outlined text-[48px] text-outline">menu_book</span>{% endif %}
   </div>
   <div class="p-4 flex flex-col flex-1 justify-between gap-3">

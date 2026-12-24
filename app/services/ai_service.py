@@ -1,7 +1,6 @@
 """AI 書況分析服務：呼叫外部視覺模型（Groq），並檢查回傳結果是否合法。"""
 import base64
 import json
-import os
 import re
 import concurrent.futures
 from flask import current_app
@@ -16,16 +15,15 @@ PROMPT = (
 )
 
 
-def _encode(path):
-    with open(path, 'rb') as f:
-        return 'data:image/jpeg;base64,' + base64.b64encode(f.read()).decode()
+def _encode(data):
+    return 'data:image/jpeg;base64,' + base64.b64encode(data).decode()
 
 
-def _call_model(paths, api_key, model):
+def _call_model(images, api_key, model):
     from groq import Groq
     client = Groq(api_key=api_key)
     content = [{'type': 'text', 'text': PROMPT}]
-    for p in paths[:3]:                              # 模型一次最多 3 張
+    for p in images[:3]:                              # 模型一次最多 3 張
         content.append({'type': 'image_url', 'image_url': {'url': _encode(p)}})
     resp = client.chat.completions.create(
         model=model,
@@ -52,15 +50,13 @@ def check_result(result):
     return {'is_book': True, 'grade': grade, 'tags': tags, 'description': desc}
 
 
-def analyze(photo_rel_paths):
-    """分析書況(照片路徑) → {'ok': True, grade, tags, description} 或 {'ok': False, reason}。"""
+def analyze(images):
+    """分析書況(圖片資料清單) → {'ok': True, grade, tags, description} 或 {'ok': False, reason}。"""
     cfg = current_app.config
     if not cfg.get('GROQ_API_KEY'):
         return {'ok': False, 'reason': '尚未設定 AI 金鑰，請手動選擇書況'}
-    static = os.path.join(current_app.root_path, 'static')
-    paths = [os.path.join(static, p) for p in photo_rel_paths]
     ex = concurrent.futures.ThreadPoolExecutor(max_workers=1)
-    fut = ex.submit(_call_model, paths, cfg['GROQ_API_KEY'], cfg['GROQ_VISION_MODEL'])
+    fut = ex.submit(_call_model, images, cfg['GROQ_API_KEY'], cfg['GROQ_VISION_MODEL'])
     try:
         raw = fut.result(timeout=cfg.get('AI_TIMEOUT_SECONDS', 30))
     except concurrent.futures.TimeoutError:

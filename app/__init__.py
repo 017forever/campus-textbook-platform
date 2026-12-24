@@ -13,7 +13,6 @@ except ImportError:
 def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
-    os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
     db.init_app(app)
     login_manager.init_app(app)
@@ -42,6 +41,8 @@ def create_app(config_class=Config):
     from .controllers.search import bp as search_bp          # 書籍查詢控制器
     app.register_blueprint(auth_bp)
     app.register_blueprint(search_bp)
+    from .controllers.photo import bp as photo_bp            # 照片輸出（非控制器，只負責回傳圖片）
+    app.register_blueprint(photo_bp)
 
     with app.app_context():
         db.create_all()
