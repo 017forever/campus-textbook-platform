@@ -135,6 +135,11 @@ class Listing(db.Model):
     def change_price(self, new_price):      # 修改售價(新售價)
         self.price = new_price
 
+    def change_stock(self, stock):          # 修改庫存(庫存)：改為 0 時自動變成已售出
+        self.stock = stock
+        if stock == 0:
+            self.status = '已售出'
+
     def decrease_stock(self):               # 減少庫存()
         self.stock -= 1
         if self.stock <= 0:

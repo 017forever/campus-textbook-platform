@@ -1,0 +1,212 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header, mascot with context %}
+{% block title %}聊聊 — 校園二手書媒合平台{% endblock %}
+{% set btn_primary = 'px-4 py-2 rounded-full bg-primary text-on-primary hover:bg-primary-hover text-label-md font-label disabled:opacity-50' %}
+{% set btn_outline = 'px-4 py-2 rounded-full border border-primary text-primary hover:bg-primary-container text-label-md font-label disabled:opacity-50' %}
+{% set btn_plain = 'px-4 py-2 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container-low text-label-md font-label' %}
+{% set inp = 'w-full px-3.5 py-2.5 rounded-sm bg-surface-container-lowest border border-outline-variant text-body-md focus:border-primary focus:ring-1 focus:ring-primary' %}
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+  <div class="{% if room %}hidden md:block{% endif %}">{{ page_header('聊聊', '約面交記得選校內的地方喔～') }}</div>
+
+  {% if not rooms %}
+  <div class="flex flex-col items-center gap-5 py-14 text-center">
+    {{ mascot('還沒有聊天紀錄～在商品頁按「聊聊」就可以問賣家喔！', size='lg') }}
+    <a href="{{ url_for('search.index') }}" class="px-6 py-2.5 rounded-full bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg">去逛逛</a>
+  </div>
+  {% else %}
+  <div class="grid grid-cols-1 md:grid-cols-12 gap-4 md:h-[calc(100vh-15rem)] md:min-h-[520px]">
+    {# 聊天室列表 #}
+    <aside class="{% if room %}hidden md:flex{% else %}flex{% endif %} md:col-span-4 flex-col bg-surface-container-lowest border border-border-warm rounded-xl overflow-hidden" aria-label="聊天室列表">
+      <div class="px-4 py-3 border-b border-border-warm font-title text-title-md">聊聊訊息</div>
+      <ul class="flex-1 overflow-y-auto divide-y divide-outline-variant">
+        {% for r in rooms %}
+        {% set o = r.listing.seller if current_user.id == r.buyer_id else r.buyer %}
+        {% set last = r.messages[-1] if r.messages else None %}
+        {% set ok = r.confirmed_proposal() %}
+        <li>
+          <a href="{{ url_for('chat.inbox', room=r.id) }}" class="flex gap-3 px-4 py-3 hover:bg-surface-container-low {% if room and room.id == r.id %}bg-primary-container/50{% endif %}">
+            <div class="w-12 h-12 shrink-0 rounded-sm overflow-hidden bg-surface-container-low flex items-center justify-center">
+              {% if r.listing.cover %}<img src="{{ r.listing.cover }}" alt="" class="w-full h-full object-cover">{% else %}<span class="material-symbols-outlined text-outline">menu_book</span>{% endif %}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-label text-label-lg truncate">{{ o.nickname }}<span class="text-body-sm text-on-surface-variant font-body">{% if current_user.id == r.buyer_id %}（賣家）{% else %}（買家）{% endif %}</span></span>
+                <span class="text-body-sm text-on-surface-variant shrink-0">{{ last.sent_at.strftime('%m/%d') if last else '' }}</span>
+              </div>
+              <p class="text-body-sm text-on-surface-variant truncate">{{ r.listing.book.title }}</p>
+              <div class="flex items-center gap-1.5">
+                {% if ok %}<span class="px-1.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-label-sm shrink-0">已確認面交</span>{% endif %}
+                <p class="last-msg text-body-sm text-on-surface truncate" data-room="{{ r.id }}">{{ last.content if last else '開始聊聊吧！' }}</p>
+              </div>
+            </div>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </aside>
+
+    {# 聊天內容 #}
+    {% if room %}
+    {% set l = room.listing %}
+    <section class="md:col-span-8 flex flex-col bg-surface-container-lowest border border-border-warm rounded-xl overflow-hidden h-[calc(100dvh-6.5rem)] md:h-auto" aria-label="與 {{ other.nickname }} 的聊天">
+      <div class="flex items-center gap-3 px-4 py-3 border-b border-border-warm">
+        <a href="{{ url_for('chat.inbox', list=1) }}" class="md:hidden w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container-low" aria-label="回聊天室列表"><span class="material-symbols-outlined">arrow_back</span></a>
+        <div class="w-12 h-12 shrink-0 rounded-sm overflow-hidden bg-surface-container-low">{% if l.cover %}<img src="{{ l.cover }}" alt="" class="w-full h-full object-cover">{% endif %}</div>
+        <div class="min-w-0 flex-1">
+          <p class="font-title text-title-md truncate">{{ l.book.title }}</p>
+          <p class="text-body-sm text-on-surface-variant truncate">
+            <span class="text-price-accent font-label tabular-nums">NT$ {{ '{:,}'.format(l.price) }}</span>・{{ other.nickname }}{% if other.school %}（{{ other.school }}）{% endif %}
+            {% if l.status != '已上架' %}・<span class="text-error">{{ l.status }}</span>{% endif %}
+          </p>
+        </div>
+        <a href="{{ url_for('search.detail', listing_id=l.id) }}" class="hidden sm:inline-flex {{ btn_plain }}">查看商品頁</a>
+      </div>
+
+      <div id="proposalBox" class="px-4 pt-3" hidden></div>
+
+      <div id="msgList" class="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3" aria-live="polite"></div>
+
+      <div class="border-t border-border-warm p-3 flex flex-col gap-2">
+        <p id="sendErr" class="text-body-sm text-error" hidden></p>
+        <div class="flex items-end gap-2">
+          <button id="proposeBtn" type="button" class="{{ btn_outline }} inline-flex items-center gap-1 shrink-0" {% if l.status != '已上架' %}disabled{% endif %}>
+            <span class="material-symbols-outlined text-[18px]">handshake</span><span class="hidden sm:inline">提議面交</span></button>
+          <textarea id="msgInput" rows="1" maxlength="500" placeholder="輸入訊息…" title="Enter 送出，Shift+Enter 換行" class="{{ inp }} resize-none max-h-32"></textarea>
+          <button id="sendBtn" type="button" class="{{ btn_primary }} shrink-0 inline-flex items-center gap-1"><span class="material-symbols-outlined text-[18px]">send</span><span class="hidden sm:inline">傳送</span></button>
+        </div>
+        <p class="text-right text-body-sm text-on-surface-variant"><span id="count">0</span> / 500 字</p>
+      </div>
+    </section>
+    {% else %}
+    <section class="hidden md:flex md:col-span-8 items-center justify-center bg-surface-container-lowest border border-border-warm rounded-xl">
+      {{ mascot('選一個聊天室開始聊吧！', size='lg') }}
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if room %}
+<dialog id="proposeDlg" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-md w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
+  <div class="flex flex-col gap-4">
+    <h2 class="font-headline text-headline-sm">提議面交</h2>
+    <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">面交地點</span>
+      <input id="pLoc" list="placeList" maxlength="100" class="{{ inp }}" placeholder="例如：圖書館門口">
+      <datalist id="placeList">{% for p in places %}<option value="{{ p }}">{% endfor %}</datalist></label>
+    <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">面交時間</span>
+      <input id="pTime" type="datetime-local" step="600" min="{{ now.strftime('%Y-%m-%dT%H:%M') }}" class="{{ inp }}"></label>
+    <div class="flex items-center gap-2 text-body-sm text-on-surface-variant bg-surface-container-low rounded-lg px-3 py-2">
+      <img src="{{ url_for('static', filename='img/mascot.png') }}" alt="" class="w-8 h-8 object-contain">約在人多的校內地點比較安心喔！送出後要等對方確認才算約好。
+    </div>
+    <p id="pErr" class="text-body-sm text-error" hidden></p>
+    <div class="flex justify-end gap-3"><button type="button" class="dlg-close {{ btn_plain }}">取消</button><button id="pSend" type="button" class="{{ btn_primary }}">送出提議</button></div>
+  </div>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if room %}
+<script>
+(() => {
+  const ROOM = {{ room.id }};
+  const $ = id => document.getElementById(id);
+  const list = $('msgList');
+  let lastId = 0, polling = false;
+  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+    .then(r => r.json()).catch(() => ({ ok: false, error: '網路連線失敗，請稍後再試' }));
+  const err = (el, m) => { el.textContent = m || ''; el.hidden = !m; };
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  document.querySelectorAll('.dlg-close').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+
+  function addMsg(m) {
+    if (m.id <= lastId) return;
+    lastId = m.id;
+    const d = document.createElement('div');
+    if (m.type === '文字') {
+      d.className = 'flex flex-col max-w-[80%] ' + (m.mine ? 'self-end items-end' : 'self-start items-start');
+      d.innerHTML = `<div class="px-3.5 py-2 rounded-xl text-body-md whitespace-pre-wrap break-words ${m.mine ? 'bg-primary text-on-primary rounded-br-xs' : 'bg-surface-container-low text-on-surface border border-border-warm rounded-bl-xs'}">${esc(m.content)}</div>
+        <span class="text-body-sm text-on-surface-variant mt-0.5">${m.time}</span>`;
+    } else {   // 面交提議、系統訊息：置中小卡
+      d.className = 'self-center flex flex-col items-center max-w-[90%]';
+      d.innerHTML = `<div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-body-sm ${m.type === '面交提議' ? 'bg-grade-c-bg/70 text-grade-c-text' : 'bg-primary-container text-on-primary-container'}">
+        <span class="material-symbols-outlined text-[16px]">${m.type === '面交提議' ? 'event' : 'info'}</span>${esc(m.content)}</div>
+        <span class="text-body-sm text-on-surface-variant mt-0.5">${m.time}</span>`;
+    }
+    list.appendChild(d);
+    const prev = document.querySelector(`.last-msg[data-room="${ROOM}"]`);
+    if (prev) prev.textContent = m.content;   // 左邊列表的最新訊息跟著更新
+  }
+
+  function renderProposal(p) {
+    const box = $('proposalBox');
+    if (!p) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    const ok = p.status === '已確認';
+    box.innerHTML = `<div class="rounded-lg border ${ok ? 'border-primary/40 bg-primary-container/50' : 'border-grade-c-text/20 bg-grade-c-bg/40'} p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+      <div class="flex items-start gap-2 flex-1">
+        <span class="material-symbols-outlined ${ok ? 'text-primary' : 'text-grade-c-text'}">${ok ? 'verified' : 'event_available'}</span>
+        <div class="text-body-md">
+          <p class="font-label text-label-lg">${ok ? '已確認面交' : (p.mine ? '已送出面交提議，等待對方確認' : esc(p.proposer) + ' 提議面交')}</p>
+          <p>地點：${esc(p.location)}</p><p class="tabular-nums">時間：${p.time}（${p.weekday}）</p>
+        </div>
+      </div>
+      ${p.can_answer ? `<div class="flex gap-2 shrink-0">
+        <button type="button" id="rejBtn" class="{{ btn_plain }}">拒絕</button>
+        <button type="button" id="okBtn" class="{{ btn_primary }}">確認</button></div>` : ''}
+    </div>`;
+    if (p.can_answer) {
+      $('okBtn').onclick = async () => { const r = await post(`/chat/proposal/${p.id}/confirm`); if (!r.ok) alert(r.error); poll(); };
+      $('rejBtn').onclick = async () => { const r = await post(`/chat/proposal/${p.id}/reject`); if (!r.ok) alert(r.error); poll(); };
+    }
+  }
+
+  async function poll() {
+    if (polling) return; polling = true;
+    try {
+      const r = await fetch(`/chat/${ROOM}/poll?after=${lastId}`).then(r => r.json());
+      if (r.ok) {
+        const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+        r.messages.forEach(addMsg);
+        renderProposal(r.proposal);
+        if (r.messages.length && (atBottom || r.messages.some(m => m.mine))) list.scrollTop = list.scrollHeight;
+        if (r.listing_status !== '已上架') $('proposeBtn').disabled = true;
+      }
+    } catch (e) { /* 網路斷線時下次再試 */ }
+    polling = false;
+  }
+
+  async function send() {
+    const t = $('msgInput').value.trim();
+    if (!t) return;
+    $('sendBtn').disabled = true;
+    const r = await post(`/chat/${ROOM}/send`, { content: t });
+    $('sendBtn').disabled = false;
+    if (!r.ok) return err($('sendErr'), r.error);
+    err($('sendErr')); $('msgInput').value = ''; $('count').textContent = 0; autosize();
+    await poll(); list.scrollTop = list.scrollHeight;
+  }
+  const autosize = () => { const t = $('msgInput'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 128) + 'px'; };
+  $('sendBtn').addEventListener('click', send);
+  $('msgInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+  $('msgInput').addEventListener('input', () => { $('count').textContent = $('msgInput').value.length; autosize(); });
+
+  $('proposeBtn').addEventListener('click', () => { err($('pErr')); $('proposeDlg').showModal(); $('pLoc').focus(); });
+  $('pSend').addEventListener('click', async () => {
+    if (!$('pLoc').value.trim()) return err($('pErr'), '請填寫面交地點');
+    if (!$('pTime').value) return err($('pErr'), '請選擇面交時間');
+    $('pSend').disabled = true;
+    const r = await post(`/chat/${ROOM}/propose`, { location: $('pLoc').value, time: $('pTime').value });
+    $('pSend').disabled = false;
+    if (!r.ok) return err($('pErr'), r.error);
+    $('proposeDlg').close(); $('pLoc').value = ''; $('pTime').value = '';
+    await poll(); list.scrollTop = list.scrollHeight;
+  });
+
+  poll().then(() => { list.scrollTop = list.scrollHeight; });
+  setInterval(() => { if (!document.hidden) poll(); }, 3000);   // 每 3 秒更新；切到別的分頁時暫停
+})();
+</script>
+{% endif %}
+{% endblock %}

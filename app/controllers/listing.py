@@ -319,16 +319,14 @@ def change_price(listing_id):
 @bp.route('/my-listings/<int:listing_id>/stock', methods=['POST'])
 @login_required
 def change_stock(listing_id):
-    """修改庫存：改為 0 時自動變成「已售出」。"""
+    """修改庫存(刊登ID, 庫存)：改為 0 時自動變成「已售出」。"""
     l = _my_listing(listing_id)
     if l.status not in ('草稿', '已上架'):
         return _err('這筆刊登目前不能修改庫存')
     stock = _to_int((request.get_json(silent=True) or {}).get('stock'))
     if stock is None or stock < 0:
         return _err('庫存不能是負數')
-    l.stock = stock
-    if stock == 0:
-        l.status = '已售出'
+    l.change_stock(stock)
     db.session.commit()
     return jsonify({'ok': True, 'stock': l.stock, 'status': l.status})
 
@@ -336,7 +334,7 @@ def change_stock(listing_id):
 @bp.route('/my-listings/<int:listing_id>/draft', methods=['POST'])
 @login_required
 def back_to_draft(listing_id):
-    """把已上架的商品改回草稿（買家就看不到了）。"""
+    """改回草稿(刊登ID)：把已上架的商品改回草稿（買家就看不到了）。"""
     l = _my_listing(listing_id)
     if l.status != '已上架':
         return _err('只有已上架的商品可以改回草稿')

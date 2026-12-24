@@ -45,6 +45,8 @@ def create_app(config_class=Config):
     app.register_blueprint(listing_bp)
     from .controllers.trade import bp as trade_bp            # 交易控制器
     app.register_blueprint(trade_bp)
+    from .controllers.chat import bp as chat_bp              # 聊聊面交控制器
+    app.register_blueprint(chat_bp)
     from .controllers.photo import bp as photo_bp            # 照片輸出（非控制器，只負責回傳圖片）
     app.register_blueprint(photo_bp)
 
