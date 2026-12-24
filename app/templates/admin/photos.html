@@ -1,0 +1,10 @@
+{% extends 'admin/_layout.html' %}
+{% block admin %}
+<a href="{{ url_for('admin.listings', status=l.status if l.status == '違規下架' else '已上架') }}" class="inline-flex items-center gap-1 text-primary font-label"><span class="material-symbols-outlined text-[18px]">arrow_back</span>回商品管理</a>
+<h1 class="font-headline text-headline-md">{{ l.book.title }}</h1>
+<p class="text-body-md text-on-surface-variant">賣家：{{ l.seller.nickname }}・狀態：{{ l.status }}{% if l.assessment %}・書況 {{ l.assessment.grade }} 級（{{ 'AI 判斷' if l.assessment.source == 'AI' else '賣家判斷' }}）{% endif %}</p>
+{% if l.assessment and l.assessment.description %}<p class="text-body-md">{{ l.assessment.description }}</p>{% endif %}
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+  {% for p in l.photos %}<img src="{{ p.url }}" alt="書況照片 {{ loop.index }}" class="w-full rounded-lg border border-border-warm bg-surface-container-low">{% else %}<p class="text-on-surface-variant">沒有照片</p>{% endfor %}
+</div>
+{% endblock %}

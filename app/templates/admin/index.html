@@ -1,0 +1,29 @@
+{% extends 'admin/_layout.html' %}
+{% block admin %}
+<h1 class="font-headline text-headline-lg"><span class="cute-title">總覽</span></h1>
+<div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+  {% for k, v in stats.items() %}
+  {% set link = {'會員':url_for('admin.members'),'停權會員':url_for('admin.members'),'上架中':url_for('admin.listings'),'違規下架':url_for('admin.listings', status='違規下架'),'待審核書籍':url_for('admin.books', status='待審核')}[k] %}
+  <a href="{{ link }}" class="bg-surface-container-lowest border border-border-warm rounded-xl p-4 hover:border-primary flex flex-col gap-1">
+    <span class="text-body-sm text-on-surface-variant">{{ k }}</span>
+    <span class="font-title text-headline-md tabular-nums {% if k == '待審核書籍' and v %}text-price-accent{% endif %}">{{ v }}</span>
+  </a>
+  {% endfor %}
+</div>
+<div class="bg-surface-container-lowest border border-border-warm rounded-xl p-5 flex flex-col gap-3">
+  <h2 class="font-title text-title-md">最近的管理紀錄</h2>
+  {% if logs %}
+  <ul class="divide-y divide-outline-variant">
+    {% for g in logs %}
+    <li class="py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-body-md">
+      <span class="text-body-sm text-on-surface-variant tabular-nums">{{ g.operated_at.strftime('%m/%d %H:%M') }}</span>
+      <span class="px-2 py-0.5 rounded-full bg-surface-container text-label-sm font-label">{{ g.action }}</span>
+      <span class="text-on-surface-variant">對象 #{{ g.target_id }}</span>
+      {% if g.reason %}<span class="text-on-surface">{{ g.reason }}</span>{% endif %}
+      <span class="ml-auto text-body-sm text-on-surface-variant">{{ names.get(g.operator_id, '') }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="text-body-md text-on-surface-variant">目前還沒有管理紀錄。</p>{% endif %}
+</div>
+{% endblock %}

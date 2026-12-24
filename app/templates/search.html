@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header, mascot, book_card with context %}
+{% block title %}{{ q ~ ' — ' if q }}搜尋 — 校園二手書媒合平台{% endblock %}
+{% set inp = 'w-full px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline-variant text-body-md focus:border-primary focus:ring-1 focus:ring-primary' %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+  {{ page_header('搜尋課本', '用左邊篩選，可以更快找到喔！') }}
+
+  <form id="searchForm" action="{{ url_for('search.search') }}" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    {# 篩選 #}
+    <aside class="lg:col-span-3" aria-label="篩選條件">
+      <details class="group bg-surface-container-lowest border border-border-warm rounded-xl" {% if filters_on %}open{% endif %} id="filterBox">
+        <summary class="lg:hidden flex items-center justify-between px-4 py-3 cursor-pointer font-title text-title-md list-none">
+          <span class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[20px]">tune</span>篩選條件{% if filters_on %}<span class="w-2 h-2 rounded-full bg-price-accent"></span>{% endif %}</span>
+          <span class="material-symbols-outlined group-open:rotate-180 transition-transform">expand_more</span>
+        </summary>
+        <div class="p-4 flex flex-col gap-5 border-t lg:border-t-0 border-border-warm">
+          <h2 class="hidden lg:flex items-center gap-1.5 font-title text-title-md"><span class="material-symbols-outlined text-[20px]">tune</span>篩選條件</h2>
+
+          <fieldset class="flex flex-col gap-2">
+            <legend class="font-label text-label-lg mb-2">書況等級</legend>
+            <div class="grid grid-cols-2 gap-2">
+              {% for g, name in grade_names.items() %}
+              <label class="cursor-pointer">
+                <input type="checkbox" name="grade" value="{{ g }}" class="sr-only peer auto-submit" {% if g in grades %}checked{% endif %}>
+                <span class="flex items-center justify-center gap-1 px-2 py-1.5 rounded-full border border-border-warm text-body-sm peer-checked:border-primary peer-checked:bg-primary-container peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
+                  <span class="px-1.5 rounded-full bg-grade-{{ g|lower }}-bg text-grade-{{ g|lower }}-text font-label text-label-sm">{{ g }}</span>{{ name }}</span>
+              </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+
+          <fieldset class="flex flex-col gap-2">
+            <legend class="font-label text-label-lg mb-1">不要有這些狀況</legend>
+            <p class="text-body-sm text-on-surface-variant -mt-1 mb-1">勾選後會排除有這些書況標籤的書</p>
+            <div class="flex flex-wrap gap-1.5">
+              {% for t in tag_options %}
+              <label class="cursor-pointer">
+                <input type="checkbox" name="no_tag" value="{{ t }}" class="sr-only peer auto-submit" {% if t in no_tags %}checked{% endif %}>
+                <span class="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-full border border-border-warm text-body-sm peer-checked:bg-on-surface peer-checked:text-surface peer-checked:border-on-surface peer-checked:line-through peer-focus-visible:ring-2 peer-focus-visible:ring-primary">{{ t }}</span>
+              </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+
+          <label class="flex flex-col gap-1.5"><span class="font-label text-label-lg">學校</span>
+            <select name="school" class="{{ inp }} auto-submit">
+              <option value="">全部學校</option>
+              {% for s in schools %}<option value="{{ s }}" {% if s == school %}selected{% endif %}>{{ s }}</option>{% endfor %}
+            </select></label>
+
+          <fieldset class="flex flex-col gap-1.5">
+            <legend class="font-label text-label-lg mb-1.5">價格（元）</legend>
+            <div class="flex items-center gap-2">
+              <input type="number" name="pmin" min="0" value="{{ pmin if pmin is not none }}" placeholder="最低" aria-label="最低價格" class="{{ inp }} tabular-nums">
+              <span class="text-on-surface-variant">～</span>
+              <input type="number" name="pmax" min="0" value="{{ pmax if pmax is not none }}" placeholder="最高" aria-label="最高價格" class="{{ inp }} tabular-nums">
+            </div>
+          </fieldset>
+
+          <div class="flex gap-2">
+            <button type="submit" class="flex-1 px-4 py-2 rounded-full bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md">套用篩選</button>
+            {% if filters_on %}<a href="{{ url_for('search.search', q=q, sort=sort) }}" class="px-4 py-2 rounded-full border border-outline-variant hover:bg-surface-container-low font-label text-label-md">清除</a>{% endif %}
+          </div>
+        </div>
+      </details>
+    </aside>
+
+    {# 結果 #}
+    <section class="lg:col-span-9 flex flex-col gap-5" aria-label="搜尋結果">
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1 flex items-center">
+          <span aria-hidden="true" class="material-symbols-outlined text-[20px] text-on-surface-variant absolute left-3.5 pointer-events-none">search</span>
+          <input type="search" name="q" value="{{ q }}" placeholder="輸入書名、ISBN、作者、課程或教授" aria-label="搜尋關鍵字"
+                 class="w-full pl-10 pr-4 py-2.5 rounded-full bg-surface-container-lowest border border-outline-variant text-body-md focus:ring-2 focus:ring-primary-container focus:border-primary">
+        </div>
+        <button type="submit" class="px-6 py-2.5 rounded-full bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg">搜尋</button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-body-md text-on-surface-variant">
+          {% if q %}「<span class="text-on-surface font-label">{{ q }}</span>」{% endif %}共找到 <span class="font-title text-on-surface tabular-nums">{{ total }}</span> 本
+        </p>
+        <label class="flex items-center gap-2 text-body-sm text-on-surface-variant">排序
+          <select name="sort" class="px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary auto-submit">
+            {% for k, v in sorts.items() %}<option value="{{ k }}" {% if k == sort %}selected{% endif %}>{{ v }}</option>{% endfor %}
+          </select></label>
+      </div>
+
+      {% if rows %}
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
+        {% for l in rows %}{{ book_card(l) }}{% endfor %}
+      </div>
+      {% if pages > 1 %}
+      <nav aria-label="分頁" class="flex items-center justify-center gap-1.5 pt-2">
+        {% for p, url in page_urls %}
+          <a href="{{ url }}" {% if p == page %}aria-current="page"{% endif %}
+             class="min-w-9 h-9 px-3 inline-flex items-center justify-center rounded-full font-label text-label-md tabular-nums {% if p == page %}bg-primary text-on-primary{% else %}bg-surface-container-lowest border border-border-warm hover:border-primary{% endif %}">{{ p }}</a>
+        {% endfor %}
+      </nav>
+      {% endif %}
+      {% else %}
+      <div class="flex flex-col items-center gap-4 py-12 text-center bg-surface-container-lowest border border-border-warm rounded-xl">
+        {{ mascot('找不到耶…試試看用 ISBN，或少打幾個字？', size='lg') }}
+        <p class="text-body-md text-on-surface-variant">沒有符合條件的書。可以改用 ISBN 搜尋、減少關鍵字，或清除篩選條件。</p>
+        {% if filters_on or q %}<a href="{{ url_for('search.search') }}" class="px-5 py-2 rounded-full border border-primary text-primary hover:bg-primary-container font-label text-label-md">看全部書籍</a>{% endif %}
+      </div>
+      {% endif %}
+    </section>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+// 勾選篩選或換排序時直接重新搜尋（從第 1 頁開始）
+document.querySelectorAll('.auto-submit').forEach(el => el.addEventListener('change', () => document.getElementById('searchForm').submit()));
+// 大螢幕時篩選欄一律展開
+const fb = document.getElementById('filterBox');
+const mq = window.matchMedia('(min-width: 1024px)');
+const syncOpen = () => { if (mq.matches) fb.open = true; };
+syncOpen(); mq.addEventListener('change', syncOpen);
+</script>
+{% endblock %}

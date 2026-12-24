@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}後台管理 — 校園二手書媒合平台{% endblock %}
+{% set btn_primary = 'px-3.5 py-1.5 rounded-full bg-primary text-on-primary hover:bg-primary-hover text-label-md font-label disabled:opacity-50' %}
+{% set btn_outline = 'px-3.5 py-1.5 rounded-full border border-primary text-primary hover:bg-primary-container text-label-md font-label' %}
+{% set btn_danger = 'px-3.5 py-1.5 rounded-full border border-error text-error hover:bg-error-container text-label-md font-label' %}
+{% set btn_plain = 'px-3.5 py-1.5 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container-low text-label-md font-label' %}
+{% set inp = 'w-full px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline-variant text-body-md focus:border-primary focus:ring-1 focus:ring-primary' %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <aside class="lg:col-span-3" aria-label="後台選單">
+    <div class="bg-surface-container-lowest border border-border-warm rounded-xl p-3 flex lg:flex-col gap-1 overflow-x-auto">
+      <p class="hidden lg:block px-3 pt-1 pb-2 font-title text-title-md">後台管理</p>
+      {% for ep, key, icon, label in [('admin.index','index','dashboard','總覽'),('admin.members','members','group','會員管理'),('admin.listings','listings','inventory_2','商品管理'),('admin.books','books','menu_book','書籍資料')] %}
+      <a href="{{ url_for(ep) }}" {% if tab == key %}aria-current="page"{% endif %}
+         class="shrink-0 flex items-center gap-2 px-3 py-2 rounded-full font-label text-label-lg {% if tab == key %}bg-primary text-on-primary{% else %}text-on-surface hover:bg-surface-container-low{% endif %}">
+        <span class="material-symbols-outlined text-[20px]">{{ icon }}</span>{{ label }}</a>
+      {% endfor %}
+    </div>
+  </aside>
+  <section class="lg:col-span-9 flex flex-col gap-5">
+    {% block admin %}{% endblock %}
+  </section>
+</div>
+{% endblock %}

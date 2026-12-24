@@ -1,19 +1,25 @@
-"""書籍查詢控制器：搜尋書籍、查看商品頁、價格比對、收藏或取消收藏（TBM_SRS_B001～B003）。
-
-搜尋篩選頁（搜尋書籍）在下一步補上；這裡先完成首頁、商品頁、價格比對與收藏。
-"""
+"""書籍查詢控制器：搜尋書籍、查看商品頁、價格比對、收藏或取消收藏（TBM_SRS_B001～B003）。"""
 from flask import Blueprint, render_template, request, jsonify, abort, redirect, url_for, flash
 from flask_login import login_required, current_user
 from ..extensions import db
-from ..models import Listing, Book, Favorite, ChatRoom
+from sqlalchemy import or_
+from ..models import (Listing, Book, Favorite, ChatRoom, Assessment, ConditionTag, CourseTag,
+                      刊登課程標籤, 評估標籤, 書況標籤預設值)
+from ..utils import clean_isbn, to_isbn13
 
 bp = Blueprint('search', __name__)
 等級名稱 = {'A': '近全新', 'B': '良好', 'C': '普通', 'D': '較差'}
 
 
+排序方式 = {'new': '最新上架', 'price_asc': '價格低到高', 'price_desc': '價格高到低'}
+每頁筆數 = 12
+
+
 @bp.route('/')
 @login_required
 def index():
+    if current_user.is_admin:
+        return redirect(url_for('admin.index'))
     listings = (Listing.query.filter_by(status='已上架')
                 .order_by(Listing.created_at.desc()).limit(20).all())
     return render_template('index.html', listings=listings)
@@ -72,3 +78,67 @@ def favorites():
     favs = (Favorite.query.filter_by(member_id=current_user.id)
             .order_by(Favorite.created_at.desc()).all())
     return render_template('listing/favorites.html', favs=favs)
+
+
+@bp.route('/search')
+@login_required
+def search():
+    """搜尋書籍(關鍵字, 篩選條件, 排序)（合約 3）。
+
+    關鍵字比對：ISBN（可含連字號、10 碼自動轉 13 碼）、書名、作者、學校、學系、課程、教授。
+    篩選：書況等級（可複選）、書況標籤（排除有這些狀況的書）、學校、價格區間。
+    """
+    q = request.args.get('q', '').strip()
+    grades = [g for g in request.args.getlist('grade') if g in 等級名稱]
+    no_tags = [t for t in request.args.getlist('no_tag') if t in 書況標籤預設值]
+    school = request.args.get('school', '').strip()
+    pmin = request.args.get('pmin', type=int)
+    pmax = request.args.get('pmax', type=int)
+    sort = request.args.get('sort', 'new')
+    if sort not in 排序方式:
+        sort = 'new'
+    page = max(request.args.get('page', 1, type=int), 1)
+
+    query = Listing.query.join(Book).filter(Listing.status == '已上架')
+    if q:
+        isbn = to_isbn13(q) or (clean_isbn(q) if clean_isbn(q).isdigit() and len(clean_isbn(q)) >= 4 else None)
+        like = f'%{q}%'
+        tag_ids = (db.session.query(刊登課程標籤.c['刊登ID']).join(CourseTag, CourseTag.id == 刊登課程標籤.c['標籤ID'])
+                   .filter(or_(CourseTag.school.ilike(like), CourseTag.dept.ilike(like),
+                               CourseTag.course.ilike(like), CourseTag.teacher.ilike(like))))
+        conds = [Book.title.ilike(like), Book.author.ilike(like), Listing.id.in_(tag_ids)]
+        if isbn:
+            conds.append(Book.isbn.like(f'%{isbn}%'))
+        query = query.filter(or_(*conds))
+    if grades:
+        query = query.join(Assessment, Assessment.listing_id == Listing.id).filter(Assessment.grade.in_(grades))
+    if no_tags:
+        bad = (db.session.query(Assessment.listing_id).join(評估標籤, 評估標籤.c['評估ID'] == Assessment.id)
+               .join(ConditionTag, ConditionTag.id == 評估標籤.c['標籤ID']).filter(ConditionTag.name.in_(no_tags)))
+        query = query.filter(~Listing.id.in_(bad))
+    if school:
+        sids = (db.session.query(刊登課程標籤.c['刊登ID']).join(CourseTag, CourseTag.id == 刊登課程標籤.c['標籤ID'])
+                .filter(CourseTag.school == school))
+        query = query.filter(Listing.id.in_(sids))
+    if pmin is not None:
+        query = query.filter(Listing.price >= pmin)
+    if pmax is not None:
+        query = query.filter(Listing.price <= pmax)
+
+    order = {'new': Listing.created_at.desc(), 'price_asc': Listing.price.asc(),
+             'price_desc': Listing.price.desc()}[sort]
+    total = query.count()
+    pages = max((total + 每頁筆數 - 1) // 每頁筆數, 1)
+    page = min(page, pages)
+    rows = query.order_by(order, Listing.id.desc()).offset((page - 1) * 每頁筆數).limit(每頁筆數).all()
+    schools = [s for (s,) in db.session.query(CourseTag.school).distinct().order_by(CourseTag.school)]
+    args = request.args.to_dict(flat=False)
+    page_urls = []
+    for p in range(1, pages + 1):
+        args['page'] = [p]
+        page_urls.append((p, url_for('search.search', **args)))
+    filters_on = bool(grades or no_tags or school or pmin is not None or pmax is not None)
+    return render_template('search.html', rows=rows, total=total, page=page, pages=pages, q=q,
+                           grades=grades, no_tags=no_tags, school=school, pmin=pmin, pmax=pmax, sort=sort,
+                           sorts=排序方式, schools=schools, grade_names=等級名稱, tag_options=書況標籤預設值,
+                           filters_on=filters_on, page_urls=page_urls, active_nav='search.index')

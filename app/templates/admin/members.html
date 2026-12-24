@@ -1,0 +1,53 @@
+{% extends 'admin/_layout.html' %}
+{% block admin %}
+<div class="flex flex-wrap items-end justify-between gap-3">
+  <h1 class="font-headline text-headline-lg"><span class="cute-title">會員管理</span></h1>
+  <form class="flex gap-2"><input name="q" value="{{ q }}" placeholder="搜尋 Email 或暱稱" class="{{ inp }} w-56"><button class="{{ btn_primary }} whitespace-nowrap shrink-0">搜尋</button></form>
+</div>
+<div class="bg-surface-container-lowest border border-border-warm rounded-xl overflow-x-auto">
+  <table class="w-full text-left text-body-md min-w-[640px]">
+    <thead><tr class="text-body-sm text-on-surface-variant border-b border-outline-variant">
+      <th class="px-4 py-3 font-label">會員</th><th class="px-4 py-3 font-label">學校／學系</th><th class="px-4 py-3 font-label">刊登數</th><th class="px-4 py-3 font-label">狀態</th><th class="px-4 py-3 font-label text-right">操作</th></tr></thead>
+    <tbody>
+    {% for m in rows %}
+      <tr class="border-b border-dashed border-outline-variant last:border-0">
+        <td class="px-4 py-3"><p class="font-label">{{ m.nickname }}{% if m.is_admin %} <span class="px-1.5 py-0.5 rounded-full bg-header-bg text-on-header text-label-sm">管理者</span>{% endif %}</p><p class="text-body-sm text-on-surface-variant">{{ m.email }}</p></td>
+        <td class="px-4 py-3 text-on-surface-variant">{{ m.school or '—' }}{% if m.dept %}／{{ m.dept }}{% endif %}</td>
+        <td class="px-4 py-3 tabular-nums">{{ counts.get(m.id, 0) }}</td>
+        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-label-sm font-label {% if m.status == '停權' %}bg-error-container text-on-error-container{% else %}bg-primary-container text-on-primary-container{% endif %}">{{ m.status }}</span></td>
+        <td class="px-4 py-3 text-right">
+          {% if not m.is_admin %}
+            {% if m.status == '正常' %}
+            <button type="button" class="act-suspend {{ btn_danger }}" data-id="{{ m.id }}" data-name="{{ m.nickname }}">停權</button>
+            {% else %}
+            <form method="post" action="{{ url_for('admin.change_member_status', member_id=m.id) }}" class="inline">
+              <input type="hidden" name="status" value="正常"><input type="hidden" name="q" value="{{ q }}">
+              <button class="{{ btn_outline }}">解除停權</button></form>
+            {% endif %}
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<dialog id="suspendDlg" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-md w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
+  <form id="suspendForm" method="post" class="flex flex-col gap-4">
+    <h2 class="font-headline text-headline-sm">停權「<span id="sName"></span>」？</h2>
+    <p class="text-body-sm text-on-surface-variant">停權後，這位會員會被登出且無法登入，他所有上架中的商品也會一起隱藏。</p>
+    <input type="hidden" name="status" value="停權"><input type="hidden" name="q" value="{{ q }}">
+    <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">停權原因 <span class="text-error">*</span></span>
+      <textarea name="reason" required maxlength="200" rows="2" class="{{ inp }}" placeholder="例如：多次刊登盜版書"></textarea></label>
+    <div class="flex justify-end gap-3"><button type="button" onclick="this.closest('dialog').close()" class="{{ btn_plain }}">取消</button><button class="{{ btn_danger }} !bg-error !text-on-error">確認停權</button></div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.act-suspend').forEach(b => b.addEventListener('click', () => {
+  document.getElementById('sName').textContent = b.dataset.name;
+  document.getElementById('suspendForm').action = `/admin/members/${b.dataset.id}/status`;
+  document.getElementById('suspendDlg').showModal();
+}));
+</script>
+{% endblock %}

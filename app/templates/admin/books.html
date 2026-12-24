@@ -1,0 +1,78 @@
+{% extends 'admin/_layout.html' %}
+{% block admin %}
+<div class="flex flex-wrap items-end justify-between gap-3">
+  <h1 class="font-headline text-headline-lg"><span class="cute-title">書籍資料</span></h1>
+  <div class="flex flex-wrap gap-2">
+    <form class="flex gap-2"><input type="hidden" name="status" value="{{ st }}"><input name="q" value="{{ q }}" placeholder="搜尋書名、作者或 ISBN" class="{{ inp }} w-56"><button class="{{ btn_primary }} whitespace-nowrap shrink-0">搜尋</button></form>
+    <a href="{{ url_for('admin.books', edit=0) }}#bookForm" id="newBookBtn" class="{{ btn_outline }} inline-flex items-center gap-1"><span class="material-symbols-outlined text-[18px]">add</span>新增書籍</a>
+  </div>
+</div>
+<nav class="flex flex-wrap gap-2">
+  {% for k, label in [('', '全部'), ('待審核', '待審核'), ('已審核', '已審核'), ('已退回', '已退回')] %}
+  <a href="{{ url_for('admin.books', status=k) }}" class="px-4 py-2 rounded-full font-label text-label-lg {% if st == k %}bg-primary text-on-primary{% else %}bg-surface-container-lowest border border-border-warm hover:border-primary{% endif %}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+{% set show_form = edit or open_form or request.args.get('edit') == '0' %}
+{% if show_form %}
+{% set v = form if form else {} %}
+<form id="bookForm" method="post" action="{{ url_for('admin.save_book') }}" class="bg-surface-container-lowest border border-primary/40 rounded-xl p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+  <h2 class="sm:col-span-2 font-title text-title-md">{{ '編輯書籍資料' if edit else '新增書籍資料' }}</h2>
+  <input type="hidden" name="book_id" value="{{ edit.id if edit else '' }}">
+  {% for k, label, val in [('isbn','ISBN',edit.isbn if edit else ''),('title','書名',edit.title if edit else ''),('author','作者',edit.author if edit else ''),('publisher','出版社',edit.publisher if edit else ''),('list_price','新書定價（元，可留空）',(edit.list_price or '') if edit else '')] %}
+  <label class="flex flex-col gap-1.5 {% if k == 'title' %}sm:col-span-2{% endif %}"><span class="font-label text-label-md">{{ label }}</span>
+    <input name="{{ k }}" value="{{ v.get(k, val) }}" class="{{ inp }}" {% if k == 'list_price' %}type="number" min="1"{% endif %}>
+    {% if errors.get(k) %}<span class="text-body-sm text-error">{{ errors[k] }}</span>{% endif %}</label>
+  {% endfor %}
+  <div class="sm:col-span-2 flex justify-end gap-3"><a href="{{ url_for('admin.books') }}" class="{{ btn_plain }}">取消</a><button class="{{ btn_primary }}">儲存</button></div>
+</form>
+{% endif %}
+
+<div class="bg-surface-container-lowest border border-border-warm rounded-xl overflow-x-auto">
+  <table class="w-full text-left text-body-md min-w-[720px]">
+    <thead><tr class="text-body-sm text-on-surface-variant border-b border-outline-variant">
+      <th class="px-4 py-3 font-label">書籍</th><th class="px-4 py-3 font-label">ISBN</th><th class="px-4 py-3 font-label">定價</th><th class="px-4 py-3 font-label">狀態</th><th class="px-4 py-3 font-label text-right">操作</th></tr></thead>
+    <tbody>
+    {% for b in rows %}
+      <tr class="border-b border-dashed border-outline-variant last:border-0 {% if b.review_status == '待審核' %}bg-grade-c-bg/25{% endif %}">
+        <td class="px-4 py-3"><p class="font-label">{{ b.title }}</p><p class="text-body-sm text-on-surface-variant">{{ b.author }}・{{ b.publisher }}</p>
+          {% if b.reject_reason %}<p class="text-body-sm text-error">退回原因：{{ b.reject_reason }}</p>{% endif %}</td>
+        <td class="px-4 py-3 tabular-nums text-on-surface-variant">{{ b.isbn }}</td>
+        <td class="px-4 py-3 tabular-nums">{{ b.list_price or '—' }}</td>
+        <td class="px-4 py-3">{% set c = {'待審核':'bg-grade-c-bg text-grade-c-text','已審核':'bg-primary-container text-on-primary-container','已退回':'bg-error-container text-on-error-container'}[b.review_status] %}
+          <span class="px-2 py-0.5 rounded-full text-label-sm font-label {{ c }}">{{ b.review_status }}</span></td>
+        <td class="px-4 py-3">
+          <div class="flex flex-wrap justify-end gap-2">
+            <a href="{{ url_for('admin.books', edit=b.id) }}#bookForm" class="{{ btn_plain }}">編輯</a>
+            {% if b.review_status == '待審核' %}
+            <form method="post" action="{{ url_for('admin.review_book', book_id=b.id) }}"><input type="hidden" name="result" value="通過"><button class="{{ btn_primary }}">通過</button></form>
+            <button type="button" class="act-reject {{ btn_danger }}" data-id="{{ b.id }}" data-title="{{ b.title }}">退回</button>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="px-4 py-8 text-center text-on-surface-variant">沒有符合的書籍。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<dialog id="rejectDlg" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-md w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
+  <form id="rejectForm" method="post" class="flex flex-col gap-4">
+    <h2 class="font-headline text-headline-sm">退回「<span id="rTitle"></span>」？</h2>
+    <input type="hidden" name="result" value="退回">
+    <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">退回原因 <span class="text-error">*</span>（賣家會在「我的刊登」看到）</span>
+      <textarea name="reason" required maxlength="200" rows="2" class="{{ inp }}" placeholder="例如：書名與 ISBN 不符，請確認"></textarea></label>
+    <div class="flex justify-end gap-3"><button type="button" onclick="this.closest('dialog').close()" class="{{ btn_plain }}">取消</button><button class="{{ btn_danger }} !bg-error !text-on-error">確認退回</button></div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.act-reject').forEach(b => b.addEventListener('click', () => {
+  document.getElementById('rTitle').textContent = b.dataset.title;
+  document.getElementById('rejectForm').action = `/admin/books/${b.dataset.id}/review`;
+  document.getElementById('rejectDlg').showModal();
+}));
+</script>
+{% endblock %}

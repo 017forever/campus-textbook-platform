@@ -23,6 +23,20 @@ def create_app(config_class=Config):
     def load_user(uid):
         return db.session.get(Member, int(uid))
 
+    # 合約 14：被停權的會員，下一次操作就會被登出（清除 Session）
+    from flask import request as _req, redirect as _redirect, flash as _flash
+    from flask_login import current_user as _cu, logout_user as _logout
+
+    @app.before_request
+    def kick_suspended():
+        if _cu.is_authenticated and _cu.status == '停權' and _req.endpoint not in ('static', 'auth.login'):
+            _logout()
+            _flash('此帳號已遭停權，已自動登出', 'error')
+            return _redirect(url_for('auth.login'))
+        # 管理者只使用後台，不參與買賣
+        if (_cu.is_authenticated and _cu.is_admin and _req.blueprint in ('search', 'listing', 'chat', 'trade')):
+            return _redirect(url_for('admin.index'))
+
     from flask import url_for
     from werkzeug.routing import BuildError
 
@@ -47,6 +61,8 @@ def create_app(config_class=Config):
     app.register_blueprint(trade_bp)
     from .controllers.chat import bp as chat_bp              # 聊聊面交控制器
     app.register_blueprint(chat_bp)
+    from .controllers.admin import bp as admin_bp            # 後台控制器
+    app.register_blueprint(admin_bp)
     from .controllers.photo import bp as photo_bp            # 照片輸出（非控制器，只負責回傳圖片）
     app.register_blueprint(photo_bp)
 
