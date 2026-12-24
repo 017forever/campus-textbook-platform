@@ -1,0 +1,548 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header, mascot with context %}
+{% block title %}我要賣書 — 校園二手書媒合平台{% endblock %}
+{% set inp = 'w-full px-3.5 py-2.5 rounded-sm bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none' %}
+{% set btn_primary = 'px-6 py-2.5 rounded-full bg-primary text-on-primary hover:bg-primary-hover text-label-lg font-label disabled:opacity-50 disabled:cursor-not-allowed' %}
+{% set btn_outline = 'px-5 py-2.5 rounded-full border border-primary text-primary hover:bg-primary-container text-label-lg font-label disabled:opacity-50' %}
+{% set btn_plain = 'px-5 py-2.5 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container-low text-label-lg font-label' %}
+{% set panel = 'bg-surface-container-lowest border border-border-warm rounded-lg p-5 sm:p-6 flex flex-col gap-6' %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
+  {{ page_header('我要賣書', '拍清楚一點，AI 會幫你看書況喔！',
+                 '輸入 ISBN → 拍照 → 確認書況與價格 → 預覽發布' if not state else '繼續編輯草稿') }}
+
+  {# 步驟列 #}
+  <nav aria-label="刊登步驟" class="bg-surface-container-lowest border border-border-warm rounded-lg p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+    {% for n, label in [(1,'輸入 ISBN'),(2,'拍照上傳'),(3,'確認書況與價格'),(4,'預覽發布')] %}
+    <button type="button" data-step="{{ n }}" class="step-tab flex items-center gap-2 py-2 px-3 rounded-full text-label-md font-label text-left">
+      <span class="step-num inline-flex items-center justify-center w-6 h-6 rounded-full text-label-sm shrink-0">{{ n }}</span>{{ label }}
+    </button>
+    {% endfor %}
+  </nav>
+
+  {# ---------- 步驟 1：ISBN ---------- #}
+  <section id="step1" class="step-panel {{ panel }}">
+    <h2 class="font-headline text-headline-sm text-on-surface">1. 輸入書籍 ISBN</h2>
+    <div class="flex flex-col gap-1.5">
+      <label for="isbn" class="font-label text-label-md text-on-surface">ISBN（書背條碼上的 10 碼或 13 碼）</label>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <input id="isbn" inputmode="numeric" autocomplete="off" placeholder="例如：9789865027490，可含連字號" class="{{ inp }} flex-1 tabular-nums">
+        <button id="lookupBtn" type="button" class="{{ btn_primary }} shrink-0">查詢書籍資料</button>
+      </div>
+      <p id="isbnErr" class="text-body-sm text-error" hidden></p>
+    </div>
+
+    <div id="bookFound" hidden class="bg-primary-container/50 border border-primary/20 rounded-lg p-5 flex flex-col gap-3">
+      <div class="flex items-center gap-2 text-primary">
+        <span class="material-symbols-outlined text-[20px]">check_circle</span>
+        <span class="font-label text-label-lg">已自動帶入書籍資料</span>
+        <span id="bfPending" hidden class="ml-1 px-2 py-0.5 rounded-full bg-grade-c-bg text-grade-c-text text-label-sm">待審核</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-body-md">
+        <div class="sm:col-span-2"><p class="text-body-sm text-on-surface-variant">書名</p><p id="bfTitle" class="font-title text-title-md text-on-surface"></p></div>
+        <div><p class="text-body-sm text-on-surface-variant">作者</p><p id="bfAuthor" class="text-on-surface"></p></div>
+        <div><p class="text-body-sm text-on-surface-variant">新書定價</p><p id="bfPrice" class="text-on-surface tabular-nums"></p></div>
+      </div>
+    </div>
+
+    <div id="bookManual" hidden class="bg-surface-container-low border border-border-warm rounded-lg p-5 flex flex-col gap-4">
+      <div class="flex items-start gap-2 text-grade-c-text bg-grade-c-bg/60 px-3 py-2 rounded-sm text-body-sm">
+        <span class="material-symbols-outlined text-[18px]">info</span>
+        <span>資料庫裡還沒有這本書，請幫忙填寫書籍資料。刊登可以正常發布，書籍資料會由管理者審核。</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <label class="flex flex-col gap-1.5 sm:col-span-2"><span class="font-label text-label-md">書名 <span class="text-error">*</span></span>
+          <input id="mTitle" class="{{ inp }}" maxlength="200" placeholder="請輸入完整書名"><span data-err="title" class="text-body-sm text-error"></span></label>
+        <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">作者 <span class="text-error">*</span></span>
+          <input id="mAuthor" class="{{ inp }}" maxlength="100"><span data-err="author" class="text-body-sm text-error"></span></label>
+        <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">出版社 <span class="text-error">*</span></span>
+          <input id="mPublisher" class="{{ inp }}" maxlength="100"><span data-err="publisher" class="text-body-sm text-error"></span></label>
+        <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">新書定價（元，可留空）</span>
+          <input id="mListPrice" type="number" min="1" class="{{ inp }} tabular-nums" placeholder="例如：650"><span data-err="list_price" class="text-body-sm text-error"></span></label>
+      </div>
+    </div>
+
+    <div class="flex justify-end">
+      <button id="toStep2" type="button" class="{{ btn_primary }}" disabled>下一步：拍照上傳</button>
+    </div>
+  </section>
+
+  {# ---------- 步驟 2：照片 ---------- #}
+  <section id="step2" hidden class="step-panel {{ panel }}">
+    <div class="flex flex-col gap-1">
+      <h2 class="font-headline text-headline-sm text-on-surface">2. 拍照上傳（1～8 張）</h2>
+      <p class="text-body-sm text-on-surface-variant">建議拍封面、書背和有筆記的內頁。第一張會當作封面；按「下一步」後 AI 會幫你判斷書況。</p>
+    </div>
+    <label id="dropZone" for="photoInput" class="cursor-pointer border-2 border-dashed border-border-warm bg-surface-container-low hover:border-primary rounded-lg p-8 flex flex-col items-center justify-center text-center gap-3">
+      <span class="material-symbols-outlined text-[40px] text-primary">add_a_photo</span>
+      <span class="text-body-md text-on-surface">點這裡拍照或選擇照片，也可以把照片拖曳進來</span>
+      <span class="text-body-sm text-on-surface-variant">支援 JPG、PNG、WEBP，最多 8 張</span>
+    </label>
+    <input id="photoInput" type="file" accept="image/*" multiple class="sr-only">
+    <p id="photoErr" class="text-body-sm text-error" hidden></p>
+    <div id="thumbs" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+    <div id="aiWorking" hidden class="flex items-center gap-3 bg-primary-container/50 border border-primary/20 rounded-lg px-4 py-3 text-body-md text-on-primary-container">
+      <span class="material-symbols-outlined spin text-primary">progress_activity</span>
+      <span>照片上傳中，AI 正在幫你看書況…最多約 30 秒</span>
+    </div>
+
+    <div class="flex items-center justify-between gap-3">
+      <button type="button" data-go="1" class="{{ btn_plain }}">上一步</button>
+      <button id="toStep3" type="button" class="{{ btn_primary }}" disabled>下一步：AI 分析書況</button>
+    </div>
+  </section>
+
+  {# ---------- 步驟 3：書況與價格 ---------- #}
+  <section id="step3" hidden class="step-panel {{ panel }}">
+    <h2 class="font-headline text-headline-sm text-on-surface">3. 確認書況與價格</h2>
+
+    <div id="aiNotice" hidden class="flex items-start gap-2 px-4 py-3 rounded-lg text-body-md"></div>
+
+    <div class="bg-surface-container-low border border-border-warm rounded-lg p-5 flex flex-col gap-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="material-symbols-outlined text-[20px] text-primary">auto_awesome</span>
+        <span class="font-title text-title-md text-on-surface">書況等級 <span class="text-error">*</span></span>
+        <span id="sourceBadge" class="px-2 py-0.5 rounded-full text-label-sm font-label"></span>
+      </div>
+      <div role="radiogroup" aria-label="書況等級" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {% for g, name in grade_names.items() %}
+        <label class="grade-opt cursor-pointer">
+          <input type="radio" name="grade" value="{{ g }}" class="sr-only peer">
+          <span class="flex flex-col items-center gap-0.5 px-3 py-2.5 rounded-lg border-2 border-border-warm bg-surface-container-lowest peer-checked:border-primary peer-checked:bg-primary-container/60 peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-grade-{{ g|lower }}-bg text-grade-{{ g|lower }}-text font-label text-label-sm">{{ g }} 級</span>
+            <span class="text-body-sm text-on-surface">{{ name }}</span>
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+      <p data-err="grade" class="text-body-sm text-error"></p>
+      <div class="flex flex-col gap-2">
+        <span class="font-label text-label-md text-on-surface">書況標籤（可複選）</span>
+        <div class="flex flex-wrap gap-2">
+          {% for t in tag_options %}
+          <label class="cursor-pointer">
+            <input type="checkbox" name="tags" value="{{ t }}" class="sr-only peer">
+            <span class="inline-block px-3 py-1 rounded-full border border-border-warm bg-surface-container-lowest text-body-sm peer-checked:bg-primary peer-checked:text-on-primary peer-checked:border-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary">{{ t }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      <label class="flex flex-col gap-1.5"><span class="font-label text-label-md text-on-surface">書況說明</span>
+        <textarea id="desc" rows="2" maxlength="200" class="{{ inp }}" placeholder="例如：前兩章有鉛筆筆記，封面邊角輕微磨損"></textarea></label>
+    </div>
+
+    <div class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <button id="suggestBtn" type="button" class="{{ btn_outline }} inline-flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[18px]">calculate</span>取得建議價格</button>
+        <span class="text-body-sm text-on-surface-variant">依新書定價、書況等級與近半年成交紀錄計算</span>
+      </div>
+      <div id="suggestCard" hidden class="bg-primary-container/50 border border-primary/30 rounded-lg p-4 flex flex-col gap-1">
+        <p class="font-title text-title-md text-primary tabular-nums">建議價格 <span id="sgRange"></span> 元</p>
+        <p id="sgBasis" class="text-body-sm text-on-surface-variant"></p>
+      </div>
+      <p id="suggestErr" class="text-body-sm text-error" hidden></p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">售價（元）<span class="text-error">*</span></span>
+        <input id="price" type="number" min="1" class="{{ inp }} tabular-nums"><span data-err="price" class="text-body-sm text-error"></span></label>
+      <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">庫存數量 <span class="text-error">*</span></span>
+        <input id="stock" type="number" min="1" value="1" class="{{ inp }} tabular-nums"><span data-err="stock" class="text-body-sm text-error"></span></label>
+    </div>
+
+    <div class="flex flex-col gap-3 pt-4 border-t border-dashed border-outline-variant">
+      <span class="font-title text-title-md text-on-surface">課程標籤 <span class="text-body-sm text-on-surface-variant font-body">（讓學弟妹用課程或教授就找得到）</span></span>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">學校 <span class="text-error">*</span></span>
+          <input id="cSchool" class="{{ inp }}" maxlength="50" value="{{ current_user.school or '' }}"><span data-err="school" class="text-body-sm text-error"></span></label>
+        <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">學系</span>
+          <input id="cDept" class="{{ inp }}" maxlength="50" value="{{ current_user.dept or '' }}"></label>
+        <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">課程名稱 <span class="text-error">*</span></span>
+          <input id="cCourse" class="{{ inp }}" maxlength="100" placeholder="例如：系統分析與設計"><span data-err="course" class="text-body-sm text-error"></span></label>
+        <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">授課教授</span>
+          <input id="cTeacher" class="{{ inp }}" maxlength="50" placeholder="例如：王老師"></label>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between gap-3">
+      <button type="button" data-go="2" class="{{ btn_plain }}">上一步</button>
+      <button id="toStep4" type="button" class="{{ btn_primary }}">下一步：預覽</button>
+    </div>
+  </section>
+
+  {# ---------- 步驟 4：預覽 ---------- #}
+  <section id="step4" hidden class="step-panel {{ panel }}">
+    <div class="flex flex-col gap-1">
+      <h2 class="font-headline text-headline-sm text-on-surface">4. 預覽商品頁並發布</h2>
+      <p class="text-body-sm text-on-surface-variant">買家看到的商品頁會長這樣。</p>
+    </div>
+    <div class="border border-border-warm rounded-lg p-5 bg-surface grid grid-cols-1 md:grid-cols-12 gap-6">
+      <div class="md:col-span-5 flex flex-col gap-2">
+        <img id="pvCover" alt="封面照片" class="aspect-[4/3] w-full object-cover rounded-lg border border-border-warm bg-surface-container-low">
+        <div id="pvThumbs" class="grid grid-cols-4 gap-2"></div>
+      </div>
+      <div class="md:col-span-7 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="pvGrade" class="inline-flex items-center px-2 py-0.5 rounded-full font-label text-label-sm"></span>
+          <span id="pvCourse" class="text-body-sm text-on-surface-variant"></span>
+        </div>
+        <h3 id="pvTitle" class="font-headline text-headline-md text-on-surface"></h3>
+        <p id="pvMeta" class="text-body-sm text-on-surface-variant"></p>
+        <div class="flex items-baseline gap-2 tabular-nums">
+          <span id="pvPrice" class="font-title text-title-lg text-price-accent"></span>
+          <span id="pvListPrice" class="text-body-sm text-on-surface-variant line-through"></span>
+        </div>
+        <div id="pvTags" class="flex flex-wrap gap-2"></div>
+        <p id="pvDesc" class="text-body-md text-on-surface"></p>
+        <p id="pvStock" class="text-body-sm text-on-surface-variant"></p>
+        <div class="flex items-center gap-2 pt-2 border-t border-dashed border-outline-variant text-body-sm text-on-surface-variant">
+          <span class="material-symbols-outlined text-[18px]">storefront</span>賣家：{{ current_user.nickname }}
+        </div>
+      </div>
+    </div>
+    <p id="publishErr" class="text-body-sm text-error" hidden></p>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <button type="button" data-go="3" class="{{ btn_plain }}">上一步</button>
+      <div class="flex flex-wrap items-center gap-3">
+        <button id="draftBtn" type="button" class="{{ btn_outline }}">存成草稿</button>
+        <button id="publishBtn" type="button" class="{{ btn_primary }}">發布上架</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+{# 確認上架視窗（SRS v1.2：顯示新書定價與售價） #}
+<dialog id="confirmDlg" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-md w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
+  <h2 class="font-headline text-headline-sm text-on-surface mb-4">確認上架？</h2>
+  <div class="bg-surface-container-low border border-border-warm rounded-lg p-4 mb-6 tabular-nums flex flex-col gap-1">
+    <p id="cfTitle" class="font-title text-title-md text-on-surface"></p>
+    <p class="text-body-md text-on-surface"><span id="cfList"></span>售價 <span id="cfPrice" class="font-title text-price-accent"></span></p>
+  </div>
+  <div class="flex flex-wrap items-center justify-end gap-3">
+    <button id="cfBack" type="button" class="{{ btn_outline }}">返回修改售價</button>
+    <button id="cfOk" type="button" class="{{ btn_primary }}">確認上架</button>
+  </div>
+</dialog>
+
+{# 上架成功 #}
+<dialog id="doneDlg" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-md w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
+  <div class="flex flex-col items-center text-center gap-5 py-2">
+    {{ mascot('上架成功啦！等等就有學弟妹來問囉～', size='lg') }}
+    <div class="flex flex-wrap items-center justify-center gap-3">
+      <a id="doneDetail" href="#" class="{{ btn_outline }}">查看商品頁</a>
+      <a id="doneMine" href="#" class="{{ btn_primary }}">回我的刊登</a>
+    </div>
+  </div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const URLS = {
+    lookup: "{{ url_for('listing.lookup') }}",
+    start: "{{ url_for('listing.start') }}",
+    photos: id => `/sell/${id}/photos`,
+    suggest: id => `/sell/${id}/suggest`,
+    publish: id => `/sell/${id}/publish`,
+  };
+  const GRADE_NAMES = {{ grade_names|tojson }};
+  const S = {
+    listingId: null, isbn: null, book: null,   // 書籍資料
+    pending: [],        // 尚未上傳的照片 [{file, url}]
+    photos: [],         // 已上傳的照片 [{id, url}]
+    photosDirty: false, // 有新選照片 → 需要重新上傳
+    maxStep: 1,
+  };
+  const $ = id => document.getElementById(id);
+  const fmt = n => Number(n).toLocaleString('zh-TW');
+
+  async function api(url, body, isForm) {
+    const opt = { method: 'POST', headers: {} };
+    if (isForm) opt.body = body;
+    else { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body || {}); }
+    let r;
+    try { r = await fetch(url, opt); } catch (e) { return { ok: false, error: '網路連線失敗，請稍後再試' }; }
+    if (r.status === 413) return { ok: false, error: '照片太大了，請減少張數再試一次' };
+    try { return await r.json(); } catch (e) { return { ok: false, error: `伺服器錯誤（${r.status}）` }; }
+  }
+  function showErr(el, msg) { el.textContent = msg || ''; el.hidden = !msg; }
+  function fieldErrs(fields) {
+    document.querySelectorAll('[data-err]').forEach(e => e.textContent = '');
+    Object.entries(fields || {}).forEach(([k, v]) => {
+      document.querySelectorAll(`[data-err="${k}"]`).forEach(e => e.textContent = v);
+    });
+  }
+
+  // ---------- 步驟切換 ----------
+  function go(n) {
+    if (n > S.maxStep) return;
+    document.querySelectorAll('.step-panel').forEach(p => p.hidden = p.id !== 'step' + n);
+    document.querySelectorAll('.step-tab').forEach(t => {
+      const k = +t.dataset.step, cur = k === n, done = k < n, ok = k <= S.maxStep;
+      t.className = 'step-tab flex items-center gap-2 py-2 px-3 rounded-full text-label-md font-label text-left ' +
+        (cur ? 'bg-primary text-on-primary' : ok ? 'bg-primary-container text-on-primary-container hover:bg-primary-container/70' : 'bg-surface-container-low text-on-surface-variant cursor-not-allowed');
+      t.querySelector('.step-num').className = 'step-num inline-flex items-center justify-center w-6 h-6 rounded-full text-label-sm shrink-0 ' +
+        (cur ? 'bg-on-primary text-primary' : done ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant');
+      t.disabled = !ok;
+    });
+    if (n === 4) renderPreview();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  const unlock = n => { S.maxStep = Math.max(S.maxStep, n); };
+  document.querySelectorAll('.step-tab').forEach(t => t.addEventListener('click', () => go(+t.dataset.step)));
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(+b.dataset.go)));
+
+  // ---------- 1. 查詢書籍資料 ----------
+  function showBook(book, isbn) {
+    S.book = book; S.isbn = isbn;
+    $('bookManual').hidden = !!book;
+    $('bookFound').hidden = !book;
+    if (book) {
+      $('bfTitle').textContent = book.title;
+      $('bfAuthor').textContent = book.author;
+      $('bfPrice').textContent = book.list_price ? `NT$ ${fmt(book.list_price)}` : '（未提供）';
+      $('bfPending').hidden = book.review_status !== '待審核';
+    }
+    $('toStep2').disabled = false;
+  }
+  async function lookup() {
+    showErr($('isbnErr'), '');
+    const raw = $('isbn').value.trim();
+    if (!raw) return showErr($('isbnErr'), '請輸入 ISBN');
+    $('lookupBtn').disabled = true;
+    const r = await api(URLS.lookup, { isbn: raw });
+    $('lookupBtn').disabled = false;
+    if (!r.ok) { $('bookFound').hidden = $('bookManual').hidden = true; $('toStep2').disabled = true; return showErr($('isbnErr'), r.error); }
+    $('isbn').value = r.isbn;
+    showBook(r.book, r.isbn);
+  }
+  $('lookupBtn').addEventListener('click', lookup);
+  $('isbn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); lookup(); } });
+  $('isbn').addEventListener('input', () => { $('toStep2').disabled = true; });
+
+  $('toStep2').addEventListener('click', async () => {
+    const body = { isbn: S.isbn, listing_id: S.listingId };
+    if (!S.book) body.manual = { title: $('mTitle').value, author: $('mAuthor').value,
+                                 publisher: $('mPublisher').value, list_price: $('mListPrice').value };
+    $('toStep2').disabled = true;
+    const r = await api(URLS.start, body);
+    $('toStep2').disabled = false;
+    fieldErrs(r.fields);
+    if (!r.ok) return showErr($('isbnErr'), r.fields ? '' : r.error);
+    S.listingId = r.listing_id; S.book = r.book;
+    if (history.replaceState) history.replaceState(null, '', `/sell/${r.listing_id}`);
+    unlock(2); go(2);
+  });
+
+  // ---------- 2. 照片：瀏覽器端先縮小再上傳 ----------
+  function shrink(file) {
+    return new Promise(resolve => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const max = 1600, k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(b => resolve(b ? new File([b], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file), 'image/jpeg', 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };  // 讀不出來就交給伺服器判斷
+      img.src = url;
+    });
+  }
+  function renderThumbs() {
+    const list = S.photosDirty ? S.pending : S.photos;
+    $('thumbs').innerHTML = '';
+    list.forEach((p, i) => {
+      const d = document.createElement('div');
+      d.className = 'relative aspect-[4/3] rounded-lg overflow-hidden border border-border-warm bg-surface-container-low';
+      d.innerHTML = `<img src="${p.url}" alt="書況照片 ${i + 1}" class="w-full h-full object-cover">` +
+        (i === 0 ? '<span class="absolute left-1.5 top-1.5 px-2 py-0.5 rounded-full bg-primary text-on-primary text-label-sm">封面</span>' : '') +
+        (S.photosDirty ? `<button type="button" aria-label="刪除照片" data-i="${i}" class="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-on-surface/75 text-on-primary flex items-center justify-center hover:bg-error"><span class="material-symbols-outlined text-[16px]">close</span></button>` : '');
+      $('thumbs').appendChild(d);
+    });
+    $('thumbs').querySelectorAll('button[data-i]').forEach(b => b.addEventListener('click', () => {
+      const i = +b.dataset.i; URL.revokeObjectURL(S.pending[i].url); S.pending.splice(i, 1);
+      if (!S.pending.length && S.photos.length) S.photosDirty = false;
+      renderThumbs();
+    }));
+    $('toStep3').disabled = !list.length;
+    $('toStep3').textContent = S.photosDirty ? '下一步：AI 分析書況' : '下一步：確認書況與價格';
+  }
+  async function addFiles(files) {
+    showErr($('photoErr'), '');
+    const imgs = [...files].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+    if (imgs.length < files.length) showErr($('photoErr'), '只能上傳圖片檔，非圖片的檔案已略過');
+    if (!S.photosDirty) { S.pending = []; S.photosDirty = true; }   // 重新選照片 → 整組替換
+    const room = 8 - S.pending.length;
+    if (imgs.length > room) showErr($('photoErr'), `最多 8 張照片，多出來的 ${imgs.length - room} 張沒有加入`);
+    for (const f of imgs.slice(0, room)) {
+      const small = await shrink(f);
+      S.pending.push({ file: small, url: URL.createObjectURL(small) });
+    }
+    renderThumbs();
+  }
+  $('photoInput').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+  const dz = $('dropZone');
+  ['dragover', 'dragenter'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('border-primary'); }));
+  ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('border-primary'); }));
+  dz.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+
+  $('toStep3').addEventListener('click', async () => {
+    if (!S.photosDirty) { unlock(3); return go(3); }
+    const fd = new FormData();
+    S.pending.forEach((p, i) => { fd.append('photos', p.file); fd.append('parts', i === 0 ? '封面' : '內頁'); });
+    $('toStep3').disabled = true; $('aiWorking').hidden = false; showErr($('photoErr'), '');
+    const r = await api(URLS.photos(S.listingId), fd, true);
+    $('aiWorking').hidden = true; $('toStep3').disabled = false;
+    if (!r.ok) return showErr($('photoErr'), r.error);
+    S.pending.forEach(p => URL.revokeObjectURL(p.url));
+    S.pending = []; S.photosDirty = false; S.photos = r.photos;
+    renderThumbs();
+    const n = $('aiNotice');
+    if (r.ai.ok) {
+      setAssessment(r.assessment);
+      n.className = 'flex items-start gap-2 px-4 py-3 rounded-lg text-body-md bg-primary-container/60 text-on-primary-container';
+      n.innerHTML = '<span class="material-symbols-outlined text-[20px]">auto_awesome</span><span>AI 已經幫你判斷好書況了，不對的地方可以直接修改。</span>';
+    } else {
+      setAssessment(null);
+      n.className = 'flex items-start gap-2 px-4 py-3 rounded-lg text-body-md bg-grade-c-bg/70 text-grade-c-text';
+      n.innerHTML = `<span class="material-symbols-outlined text-[20px]">info</span><span>${r.ai.reason}${r.ai.not_book ? '' : '。照片已經存好了。'}</span>`;
+    }
+    n.hidden = false;
+    unlock(3); go(3);
+  });
+
+  // ---------- 3. 書況與價格 ----------
+  let aiGrade = null, aiTags = [];
+  function setAssessment(a) {
+    document.querySelectorAll('input[name=grade]').forEach(r => r.checked = !!a && r.value === a.grade);
+    document.querySelectorAll('input[name=tags]').forEach(c => c.checked = !!a && a.tags.includes(c.value));
+    $('desc').value = a ? a.description : '';
+    aiGrade = a && a.source === 'AI' ? a.grade : null;
+    aiTags = a && a.source === 'AI' ? [...a.tags].sort() : [];
+    updateSource();
+  }
+  const curGrade = () => (document.querySelector('input[name=grade]:checked') || {}).value || null;
+  const curTags = () => [...document.querySelectorAll('input[name=tags]:checked')].map(c => c.value);
+  function updateSource() {
+    const b = $('sourceBadge'), g = curGrade();
+    if (!g) { b.textContent = '請選擇'; b.className = 'px-2 py-0.5 rounded-full text-label-sm font-label bg-surface-container text-on-surface-variant'; return; }
+    const isAi = aiGrade && g === aiGrade && JSON.stringify(curTags().sort()) === JSON.stringify(aiTags);
+    b.textContent = isAi ? 'AI 判斷' : '手動判斷';
+    b.className = 'px-2 py-0.5 rounded-full text-label-sm font-label ' + (isAi ? 'bg-primary-container text-on-primary-container' : 'bg-grade-c-bg text-grade-c-text');
+  }
+  document.querySelectorAll('input[name=grade], input[name=tags]').forEach(i => i.addEventListener('change', () => {
+    updateSource(); if (i.name === 'grade') { $('suggestCard').hidden = true; }
+  }));
+
+  $('suggestBtn').addEventListener('click', async () => {
+    showErr($('suggestErr'), ''); $('suggestCard').hidden = true;
+    const g = curGrade();
+    if (!g) return showErr($('suggestErr'), '請先選擇書況等級');
+    $('suggestBtn').disabled = true;
+    const r = await api(URLS.suggest(S.listingId), { grade: g });
+    $('suggestBtn').disabled = false;
+    if (!r.ok) return showErr($('suggestErr'), r.error);
+    $('sgRange').textContent = `${fmt(r.low)}～${fmt(r.high)}`;
+    $('sgBasis').textContent = `依據：${r.basis}。可以參考這個範圍自己決定售價。`;
+    $('suggestCard').hidden = false;
+    if (!$('price').value) $('price').value = Math.round((r.low + r.high) / 20) * 10;
+  });
+
+  function collect(status) {
+    return { status, grade: curGrade(), tags: curTags(), description: $('desc').value,
+             price: $('price').value, stock: $('stock').value,
+             school: $('cSchool').value, dept: $('cDept').value, course: $('cCourse').value, teacher: $('cTeacher').value };
+  }
+  function checkStep3() {
+    const d = collect('已上架'), e = {};
+    if (!d.grade) e.grade = '請選擇書況等級';
+    if (!/^\d+$/.test(d.price) || +d.price <= 0) e.price = '售價要是正整數';
+    if (!/^\d+$/.test(d.stock) || +d.stock < 1) e.stock = '庫存至少為 1';
+    if (!d.school.trim()) e.school = '請填寫學校';
+    if (!d.course.trim()) e.course = '請填寫課程名稱';
+    fieldErrs(e);
+    return !Object.keys(e).length;
+  }
+  $('toStep4').addEventListener('click', () => { if (checkStep3()) { unlock(4); go(4); } });
+
+  // ---------- 4. 預覽 ----------
+  function renderPreview() {
+    const d = collect(), b = S.book;
+    $('pvCover').src = S.photos[0] ? S.photos[0].url : '';
+    $('pvThumbs').innerHTML = S.photos.slice(1).map(p => `<img src="${p.url}" alt="" class="aspect-square w-full object-cover rounded-sm border border-border-warm">`).join('');
+    const g = d.grade;
+    $('pvGrade').textContent = g ? `${g} 級・${GRADE_NAMES[g]}` : '';
+    $('pvGrade').className = `inline-flex items-center px-2 py-0.5 rounded-full font-label text-label-sm bg-grade-${(g || 'a').toLowerCase()}-bg text-grade-${(g || 'a').toLowerCase()}-text`;
+    $('pvCourse').textContent = [d.school, d.dept].filter(Boolean).join(' ') + (d.course ? `／${d.course}` : '') + (d.teacher ? `（${d.teacher}）` : '');
+    $('pvTitle').textContent = b.title;
+    $('pvMeta').textContent = `作者：${b.author}・出版社：${b.publisher}・ISBN：${b.isbn}`;
+    $('pvPrice').textContent = `NT$ ${fmt(d.price || 0)}`;
+    $('pvListPrice').textContent = b.list_price ? `新書定價 NT$ ${fmt(b.list_price)}` : '';
+    $('pvTags').innerHTML = d.tags.map(t => `<span class="px-2.5 py-0.5 rounded-full border border-border-warm bg-surface-container-lowest text-body-sm">${t}</span>`).join('');
+    $('pvDesc').textContent = d.description;
+    $('pvStock').textContent = `庫存 ${d.stock} 本・校園面交・當面付款`;
+  }
+
+  async function send(status) {
+    showErr($('publishErr'), '');
+    const r = await api(URLS.publish(S.listingId), collect(status));
+    if (!r.ok) {
+      fieldErrs(r.fields);
+      showErr($('publishErr'), r.error + (r.fields ? '：' + Object.values(r.fields).join('、') : ''));
+      return null;
+    }
+    return r;
+  }
+  $('draftBtn').addEventListener('click', async () => {
+    $('draftBtn').disabled = true;
+    const r = await send('草稿');
+    $('draftBtn').disabled = false;
+    if (r) location.href = r.mine_url;
+  });
+  $('publishBtn').addEventListener('click', () => {
+    const d = collect(), b = S.book;
+    $('cfTitle').textContent = b.title;
+    $('cfList').textContent = b.list_price ? `新書定價 ${fmt(b.list_price)} 元・` : '';
+    $('cfPrice').textContent = `${fmt(d.price)} 元`;
+    $('confirmDlg').showModal();
+  });
+  $('cfBack').addEventListener('click', () => { $('confirmDlg').close(); go(3); $('price').focus(); });
+  $('cfOk').addEventListener('click', async () => {
+    $('cfOk').disabled = true;
+    const r = await send('已上架');
+    $('cfOk').disabled = false;
+    $('confirmDlg').close();
+    if (!r) return;
+    $('doneDetail').href = r.detail_url; $('doneMine').href = r.mine_url;
+    $('doneDlg').showModal();
+  });
+  $('doneDlg').addEventListener('cancel', e => e.preventDefault());   // 已經上架，不能按 Esc 回到表單
+
+  // ---------- 編輯草稿：還原內容 ----------
+  const init = {{ state|tojson }};
+  if (init) {
+    S.listingId = init.id;
+    $('isbn').value = init.book.isbn;
+    showBook(init.book, init.book.isbn);
+    S.photos = init.photos;
+    unlock(2);
+    if (init.photos.length) unlock(3);
+    setAssessment(init.assessment);
+    if (init.price) $('price').value = init.price;
+    $('stock').value = init.stock || 1;
+    if (init.suggest) { $('sgRange').textContent = `${fmt(init.suggest.low)}～${fmt(init.suggest.high)}`; $('sgBasis').textContent = '上次計算的建議價格'; $('suggestCard').hidden = false; }
+    if (init.course) { $('cSchool').value = init.course.school; $('cDept').value = init.course.dept; $('cCourse').value = init.course.course; $('cTeacher').value = init.course.teacher; }
+    renderThumbs();
+    go(init.photos.length ? 3 : 2);
+  } else {
+    go(1); $('isbn').focus();
+  }
+})();
+</script>
+{% endblock %}

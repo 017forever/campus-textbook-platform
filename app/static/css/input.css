@@ -36,3 +36,8 @@ body { background-image: radial-gradient(#E2DDD4 1px, transparent 1px); backgrou
   width:12px; height:12px; background:inherit; border-right:1px solid #E2DDD4; border-top:1px solid #E2DDD4; }
 .bubble.left::after { right:auto; left:-7px; transform:translateY(-50%) rotate(225deg); }
 @media (prefers-reduced-motion: reduce) { .mascot { animation: none; } .book-card { transition: none; } }
+
+/* 讀取中的轉圈圖示 */
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

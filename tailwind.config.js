@@ -96,5 +96,7 @@ module.exports = Object.assign({
   },
 }, {
   content: ['./app/templates/**/*.html', './app/static/js/**/*.js'],
+  // 書況等級顏色是用程式組出來的（bg-grade-{{等級}}-bg），要先列出來才不會被清掉
+  safelist: [{ pattern: /^(bg|text)-grade-(a|b|c|d)-(bg|text)$/ }],
   plugins: [require('@tailwindcss/forms'), require('@tailwindcss/container-queries')],
 });
