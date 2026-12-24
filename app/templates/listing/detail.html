@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import mascot, grade_badge with context %}
+{% block title %}{{ l.book.title }} — 校園二手書媒合平台{% endblock %}
+{% set a = l.assessment %}
+{% set ct = l.course_tags[0] if l.course_tags else None %}
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
+  <nav aria-label="麵包屑" class="text-body-sm text-on-surface-variant flex flex-wrap items-center gap-1">
+    <a href="{{ url_for('search.index') }}" class="hover:text-primary">首頁</a>
+    {% if ct %}<span>/</span><a href="{{ safe_url('search.search', q=ct.course) }}" class="hover:text-primary">{{ ct.course }}</a>{% endif %}
+    <span>/</span><span class="text-on-surface truncate max-w-[60vw]">{{ l.book.title }}</span>
+  </nav>
+
+  {% if is_owner and l.status != '已上架' %}
+  <div class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-grade-c-bg/70 text-grade-c-text text-body-md">
+    <span class="material-symbols-outlined text-[18px]">visibility_off</span>
+    這筆刊登目前是「{{ l.status }}」，只有你自己看得到。
+    {% if l.status == '草稿' %}<a href="{{ url_for('listing.edit', listing_id=l.id) }}" class="ml-auto underline font-label">繼續編輯</a>{% endif %}
+  </div>
+  {% endif %}
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    {# 照片 #}
+    <section class="lg:col-span-6 flex flex-col gap-3" aria-label="書況照片">
+      <div class="aspect-[4/3] rounded-xl overflow-hidden border border-border-warm bg-surface-container-low flex items-center justify-center">
+        {% if l.photos %}<img id="mainPhoto" src="{{ l.photos[0].url }}" alt="{{ l.book.title }} 書況照片" class="w-full h-full object-contain bg-surface-container-low">
+        {% else %}<span class="material-symbols-outlined text-[64px] text-outline">menu_book</span>{% endif %}
+      </div>
+      {% if l.photos|length > 1 %}
+      <div class="grid grid-cols-5 sm:grid-cols-8 gap-2">
+        {% for p in l.photos %}
+        <button type="button" data-src="{{ p.url }}" aria-label="查看第 {{ loop.index }} 張照片"
+                class="thumb aspect-square rounded-sm overflow-hidden border-2 {% if loop.first %}border-primary{% else %}border-border-warm{% endif %} hover:border-primary">
+          <img src="{{ p.url }}" alt="" class="w-full h-full object-cover"></button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+
+    {# 資訊 #}
+    <section class="lg:col-span-6 flex flex-col gap-4">
+      <div class="flex flex-wrap items-center gap-2">
+        {% if a %}<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-grade-{{ a.grade|lower }}-bg text-grade-{{ a.grade|lower }}-text font-label text-label-sm">{{ a.grade }} 級・{{ grade_names[a.grade] }}</span>{% endif %}
+        {% if ct %}<span class="text-body-sm text-on-surface-variant">{{ ct.school }}{% if ct.dept %} {{ ct.dept }}{% endif %}／{{ ct.course }}{% if ct.teacher %}（{{ ct.teacher }}）{% endif %}</span>{% endif %}
+      </div>
+      <h1 class="font-headline text-headline-md sm:text-headline-lg text-on-surface">{{ l.book.title }}</h1>
+      <p class="text-body-sm text-on-surface-variant">作者：{{ l.book.author }}・出版社：{{ l.book.publisher }}・ISBN：{{ l.book.isbn }}</p>
+
+      <div class="flex items-baseline gap-3 tabular-nums">
+        <span class="font-title text-headline-md text-price-accent">NT$ {{ '{:,}'.format(l.price) }}</span>
+        {% if l.book.list_price %}<span class="text-body-md text-on-surface-variant line-through">新書定價 NT$ {{ '{:,}'.format(l.book.list_price) }}</span>{% endif %}
+      </div>
+      <p class="text-body-sm text-on-surface-variant">庫存：{{ l.stock }} 本・校園面交・當面付款</p>
+
+      {% if a %}
+      <div class="bg-surface-container-low border border-border-warm rounded-lg p-4 flex flex-col gap-2">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px] text-primary">auto_awesome</span>
+          <span class="font-label text-label-lg">書況說明</span>
+          <span class="px-2 py-0.5 rounded-full text-label-sm {% if a.source == 'AI' %}bg-primary-container text-on-primary-container{% else %}bg-grade-c-bg text-grade-c-text{% endif %}">{{ 'AI 判斷' if a.source == 'AI' else '賣家判斷' }}</span>
+        </div>
+        {% if a.tags %}<div class="flex flex-wrap gap-2">{% for t in a.tags %}<span class="px-2.5 py-0.5 rounded-full border border-border-warm bg-surface-container-lowest text-body-sm">{{ t.name }}</span>{% endfor %}</div>{% endif %}
+        {% if a.description %}<p class="text-body-md text-on-surface">{{ a.description }}</p>{% endif %}
+      </div>
+      {% endif %}
+
+      <div class="flex items-center gap-3 py-3 border-y border-dashed border-outline-variant">
+        <span class="material-symbols-outlined text-[32px] text-on-surface-variant">account_circle</span>
+        <div class="flex flex-col">
+          <span class="font-label text-label-lg text-on-surface">{{ l.seller.nickname }}</span>
+          <span class="text-body-sm text-on-surface-variant">{{ l.seller.school or '' }}{% if l.seller.dept %} · {{ l.seller.dept }}{% endif %}</span>
+        </div>
+      </div>
+
+      {% if is_owner %}
+      <div class="flex flex-wrap gap-3">
+        <a href="{{ url_for('listing.mine', tab=l.status) }}" class="px-5 py-2.5 rounded-full bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg inline-flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[18px]">inventory_2</span>到我的刊登管理</a>
+      </div>
+      {% elif l.status == '已上架' %}
+      <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+        <div class="flex flex-wrap gap-3">
+          <a href="{{ safe_url('chat.open_room', listing_id=l.id) }}" class="px-6 py-2.5 rounded-full bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[18px]">chat_bubble</span>{{ '回到聊聊' if room else '聊聊' }}</a>
+          <button id="favBtn" type="button" aria-pressed="{{ 'true' if faved else 'false' }}"
+                  class="px-5 py-2.5 rounded-full border font-label text-label-lg inline-flex items-center gap-1.5 {% if faved %}border-price-accent text-price-accent bg-grade-d-bg/40{% else %}border-primary text-primary hover:bg-primary-container{% endif %}">
+            <span class="material-symbols-outlined text-[18px] {% if faved %}filled{% endif %}">favorite</span><span>{{ '已收藏' if faved else '收藏' }}</span></button>
+        </div>
+        {{ mascot('有問題就按「聊聊」問賣家吧！', side='left') }}
+      </div>
+      <p id="favErr" class="text-body-sm text-error" hidden></p>
+      {% endif %}
+    </section>
+  </div>
+
+  {# 價格比對（合約 4） #}
+  <section class="bg-surface-container-lowest border border-border-warm rounded-xl p-5 sm:p-6 flex flex-col gap-4" aria-labelledby="cmpTitle">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 id="cmpTitle" class="font-headline text-headline-sm text-on-surface"><span class="cute-title">價格比對</span></h2>
+      <p class="text-body-sm text-on-surface-variant">同一本書（ISBN {{ l.book.isbn }}）所有上架中的賣家・依售價低到高{% if l.book.list_price %}・新書定價 NT$ {{ '{:,}'.format(l.book.list_price) }}{% endif %}</p>
+    </div>
+    {% if others %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-body-md">
+        <thead><tr class="text-body-sm text-on-surface-variant border-b border-outline-variant">
+          <th class="py-2 pr-4 font-label">售價</th><th class="py-2 pr-4 font-label">書況</th><th class="py-2 pr-4 font-label">賣家學校</th><th class="py-2 font-label text-right">操作</th></tr></thead>
+        <tbody>
+        {% for o in others %}
+          <tr class="border-b border-dashed border-outline-variant last:border-0 {% if o.id == l.id %}bg-primary-container/40{% endif %}">
+            <td class="py-2.5 pr-4 font-title text-price-accent tabular-nums">NT$ {{ '{:,}'.format(o.price) }}</td>
+            <td class="py-2.5 pr-4">{{ grade_badge(o.assessment.grade if o.assessment else None) }}</td>
+            <td class="py-2.5 pr-4 text-on-surface-variant">{{ o.seller.school or '—' }}</td>
+            <td class="py-2.5 text-right">{% if o.id == l.id %}<span class="text-body-sm text-primary font-label">目前瀏覽</span>
+              {% else %}<a href="{{ url_for('search.detail', listing_id=o.id) }}" class="text-primary font-label hover:underline">查看</a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-body-md text-on-surface-variant">目前沒有其他上架中的賣家。</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.thumb').forEach(b => b.addEventListener('click', () => {
+  document.getElementById('mainPhoto').src = b.dataset.src;
+  document.querySelectorAll('.thumb').forEach(x => x.classList.replace('border-primary', 'border-border-warm'));
+  b.classList.replace('border-border-warm', 'border-primary');
+}));
+const fav = document.getElementById('favBtn');
+if (fav) fav.addEventListener('click', async () => {
+  fav.disabled = true;
+  const r = await fetch("{{ url_for('search.toggle_favorite', listing_id=l.id) }}", { method: 'POST' }).then(r => r.json()).catch(() => ({ ok: false, error: '網路連線失敗' }));
+  fav.disabled = false;
+  const err = document.getElementById('favErr');
+  if (!r.ok) { err.textContent = r.error; err.hidden = false; return; }
+  err.hidden = true;
+  fav.setAttribute('aria-pressed', r.faved);
+  fav.className = 'px-5 py-2.5 rounded-full border font-label text-label-lg inline-flex items-center gap-1.5 ' +
+    (r.faved ? 'border-price-accent text-price-accent bg-grade-d-bg/40' : 'border-primary text-primary hover:bg-primary-container');
+  fav.querySelector('.material-symbols-outlined').classList.toggle('filled', r.faved);
+  fav.querySelector('span:last-child').textContent = r.faved ? '已收藏' : '收藏';
+});
+</script>
+{% endblock %}

@@ -1,0 +1,234 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header, mascot, grade_badge with context %}
+{% block title %}我的刊登 — 校園二手書媒合平台{% endblock %}
+{% set btn_primary = 'px-4 py-2 rounded-full bg-primary text-on-primary hover:bg-primary-hover text-label-md font-label disabled:opacity-50' %}
+{% set btn_outline = 'px-4 py-2 rounded-full border border-primary text-primary hover:bg-primary-container text-label-md font-label disabled:opacity-50' %}
+{% set btn_plain = 'px-4 py-2 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container-low text-label-md font-label' %}
+{% set inp = 'w-full px-3.5 py-2.5 rounded-sm bg-surface-container-lowest border border-outline-variant text-body-md tabular-nums focus:border-primary focus:ring-1 focus:ring-primary' %}
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+  {{ page_header('我的刊登', '書賣掉了記得按「完成交易」！') }}
+
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <nav aria-label="刊登分類" class="flex flex-wrap gap-2">
+      {% for k in ['草稿','已上架','已售出'] + (['違規下架'] if groups['違規下架'] else []) %}
+      <a href="{{ url_for('listing.mine', tab=k) }}" {% if tab == k %}aria-current="page"{% endif %}
+         class="px-4 py-2 rounded-full font-label text-label-lg {% if tab == k %}bg-primary text-on-primary{% else %}bg-surface-container-lowest border border-border-warm text-on-surface hover:border-primary{% endif %}">
+        {{ k }} <span class="tabular-nums">({{ groups[k]|length }})</span></a>
+      {% endfor %}
+    </nav>
+    <a href="{{ url_for('listing.new') }}" class="{{ btn_primary }} inline-flex items-center gap-1"><span class="material-symbols-outlined text-[18px]">add</span>新增刊登</a>
+  </div>
+
+  {% set rows = groups[tab] %}
+  {% if rows %}
+  <div class="flex flex-col gap-3">
+    {% for l in rows %}
+    <article id="row{{ l.id }}" class="flex flex-col sm:flex-row gap-4 p-4 bg-surface-container-lowest border border-border-warm rounded-lg">
+      <a href="{{ url_for('search.detail', listing_id=l.id) }}" class="w-full sm:w-28 aspect-[4/3] sm:aspect-square shrink-0 rounded-sm overflow-hidden bg-surface-container-low flex items-center justify-center">
+        {% if l.cover %}<img src="{{ l.cover }}" alt="" class="w-full h-full object-cover">{% else %}<span class="material-symbols-outlined text-outline">menu_book</span>{% endif %}
+      </a>
+      <div class="flex-1 min-w-0 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          {% set sc = {'草稿':'bg-surface-container text-on-surface-variant','已上架':'bg-primary-container text-on-primary-container','已售出':'bg-grade-b-bg text-grade-b-text','違規下架':'bg-error-container text-on-error-container'}[l.status] %}
+          <span class="px-2 py-0.5 rounded-full text-label-sm font-label {{ sc }}">{{ l.status }}</span>
+          {{ grade_badge(l.assessment.grade if l.assessment else None) }}
+          {% if l.status != '已售出' %}<span class="stock-label text-body-sm text-on-surface-variant">庫存 {{ l.stock }} 本</span>{% endif %}
+          {% if l.book.review_status == '待審核' %}<span class="px-2 py-0.5 rounded-full bg-grade-c-bg text-grade-c-text text-label-sm">書籍資料待審核</span>{% endif %}
+        </div>
+        <a href="{{ url_for('search.detail', listing_id=l.id) }}" class="font-title text-title-md text-on-surface hover:text-primary line-clamp-2">{{ l.book.title }}</a>
+        {% if l.book.review_status == '已退回' %}
+        <p class="text-body-sm text-on-error-container bg-error-container/60 px-3 py-1.5 rounded-sm">書籍資料被管理者退回：{{ l.book.reject_reason or '未提供原因' }}</p>
+        {% endif %}
+        {% if l.status == '違規下架' %}
+        <p class="text-body-sm text-on-error-container bg-error-container/60 px-3 py-1.5 rounded-sm">下架原因：{{ l.removed_reason or '未提供原因' }}</p>
+        {% endif %}
+
+        {% if l.status == '已售出' %}
+          {% for t in deals.get(l.id, []) %}
+          <p class="text-body-sm text-on-surface-variant">成交於 {{ t.dealt_at.strftime('%Y/%m/%d') }}・成交價 <span class="font-title text-price-accent tabular-nums">NT$ {{ '{:,}'.format(t.deal_price) }}</span></p>
+          {% else %}<p class="text-body-sm text-on-surface-variant">庫存改為 0，已自動標示為已售出</p>{% endfor %}
+        {% else %}
+          <p class="font-title text-title-lg text-price-accent tabular-nums">NT$ <span class="price-val">{{ '{:,}'.format(l.price) }}</span></p>
+        {% endif %}
+
+        <div class="flex flex-wrap gap-2 mt-auto pt-1">
+          {% if l.status == '草稿' %}
+            <a href="{{ url_for('listing.edit', listing_id=l.id) }}" class="{{ btn_primary }}">繼續編輯／發布</a>
+          {% elif l.status == '已上架' %}
+            <button type="button" class="act-price {{ btn_outline }}" data-id="{{ l.id }}" data-price="{{ l.price }}" data-title="{{ l.book.title }}">編輯價格</button>
+            <button type="button" class="act-stock {{ btn_plain }}" data-id="{{ l.id }}" data-stock="{{ l.stock }}">修改庫存</button>
+            <button type="button" class="act-draft {{ btn_plain }}" data-id="{{ l.id }}">改回草稿</button>
+            <button type="button" class="act-deal {{ btn_primary }}" data-id="{{ l.id }}" data-price="{{ l.price }}"
+                    data-list="{{ l.book.list_price or '' }}" data-title="{{ l.book.title }}"
+                    data-cands='{{ candidates.get(l.id, [])|tojson }}'>完成交易</button>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="flex flex-col items-center gap-5 py-14 text-center">
+    {% set empty = {'草稿':'沒有草稿～想賣的書可以先存起來喔！','已上架':'書架空空的～快來放第一本書吧！','已售出':'還沒有賣出的書，再等等學弟妹吧！','違規下架':'沒有被下架的商品'}[tab] %}
+    {{ mascot(empty, size='lg') }}
+    <a href="{{ url_for('listing.new') }}" class="px-6 py-2.5 rounded-full bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg">前往我要賣書</a>
+  </div>
+  {% endif %}
+</div>
+
+{# 編輯價格：先輸入，再顯示「原售價 → 新售價」確認畫面（SRS v1.2） #}
+<dialog id="priceDlg" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-md w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
+  <div id="pStep1" class="flex flex-col gap-4">
+    <h2 class="font-headline text-headline-sm">編輯價格</h2>
+    <p id="pTitle" class="text-body-md text-on-surface-variant"></p>
+    <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">新售價（元）</span>
+      <input id="pInput" type="number" min="1" class="{{ inp }}"></label>
+    <p id="pErr" class="text-body-sm text-error" hidden></p>
+    <div class="flex justify-end gap-3"><button type="button" class="dlg-close {{ btn_plain }}">取消</button><button id="pNext" type="button" class="{{ btn_primary }}">下一步</button></div>
+  </div>
+  <div id="pStep2" hidden class="flex flex-col gap-4">
+    <h2 class="font-headline text-headline-sm">確認修改售價？</h2>
+    <div class="bg-surface-container-low border border-border-warm rounded-lg p-4 tabular-nums text-body-md">原售價 <span id="pOld"></span> 元 → 新售價 <span id="pNew" class="font-title text-price-accent"></span> 元</div>
+    <p class="text-body-sm text-on-surface-variant">確認前，買家看到的仍是原售價。</p>
+    <div class="flex flex-wrap justify-end gap-3"><button id="pBack" type="button" class="{{ btn_outline }}">返回修改售價</button><button id="pOk" type="button" class="{{ btn_primary }}">確認改價</button></div>
+  </div>
+</dialog>
+
+<dialog id="stockDlg" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-sm w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
+  <div class="flex flex-col gap-4">
+    <h2 class="font-headline text-headline-sm">修改庫存</h2>
+    <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">庫存數量</span><input id="sInput" type="number" min="0" class="{{ inp }}"></label>
+    <p class="text-body-sm text-on-surface-variant">改成 0 會自動變成「已售出」。</p>
+    <p id="sErr" class="text-body-sm text-error" hidden></p>
+    <div class="flex justify-end gap-3"><button type="button" class="dlg-close {{ btn_plain }}">取消</button><button id="sOk" type="button" class="{{ btn_primary }}">儲存</button></div>
+  </div>
+</dialog>
+
+<dialog id="draftDlg" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-sm w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
+  <div class="flex flex-col gap-4">
+    <h2 class="font-headline text-headline-sm">改回草稿？</h2>
+    <p class="text-body-md text-on-surface-variant">改回草稿後，買家就看不到這本書了，之後可以再發布。</p>
+    <div class="flex justify-end gap-3"><button type="button" class="dlg-close {{ btn_plain }}">取消</button><button id="dOk" type="button" class="{{ btn_primary }}">改回草稿</button></div>
+  </div>
+</dialog>
+
+{# 完成交易（合約 13：只能選已確認面交的買家；成交價格 >0 且 ≤ 新書定價） #}
+<dialog id="dealDlg" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-md w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
+  <div class="flex flex-col gap-4">
+    <h2 class="font-headline text-headline-sm">完成交易</h2>
+    <p id="dlTitle" class="text-body-md text-on-surface-variant"></p>
+    <div id="dlNoBuyer" hidden class="flex items-start gap-2 px-3 py-2.5 rounded-lg bg-grade-c-bg/70 text-grade-c-text text-body-sm">
+      <span class="material-symbols-outlined text-[18px]">info</span>還沒有確認面交的買家。請先在「聊聊」和買家確認面交時間地點，才能完成交易。</div>
+    <fieldset id="dlBuyers" class="flex flex-col gap-2"><legend class="font-label text-label-md mb-1">買家（只顯示已確認面交的對象）</legend></fieldset>
+    <label id="dlPriceWrap" class="flex flex-col gap-1.5"><span class="font-label text-label-md">成交價格（元）</span>
+      <input id="dlPrice" type="number" min="1" class="{{ inp }}">
+      <span id="dlHint" class="text-body-sm text-on-surface-variant"></span></label>
+    <p id="dlErr" class="text-body-sm text-error" hidden></p>
+    <div class="flex justify-end gap-3"><button type="button" class="dlg-close {{ btn_plain }}">取消</button><button id="dlOk" type="button" class="{{ btn_primary }}">確認成交</button></div>
+  </div>
+</dialog>
+
+<dialog id="dealDone" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-md w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
+  <div class="flex flex-col items-center gap-5 text-center">
+    {{ mascot('交易完成！謝謝你把書傳給學弟妹～', size='lg') }}
+    <button type="button" onclick="location.reload()" class="{{ btn_primary }}">好的</button>
+  </div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const fmt = n => Number(n).toLocaleString('zh-TW');
+  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+    .then(r => r.json()).catch(() => ({ ok: false, error: '網路連線失敗，請稍後再試' }));
+  const err = (el, m) => { el.textContent = m || ''; el.hidden = !m; };
+  document.querySelectorAll('.dlg-close').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+  let cur = null;
+
+  // 編輯價格
+  document.querySelectorAll('.act-price').forEach(b => b.addEventListener('click', () => {
+    cur = b; $('pTitle').textContent = b.dataset.title; $('pInput').value = b.dataset.price;
+    $('pStep1').hidden = false; $('pStep2').hidden = true; err($('pErr'));
+    $('priceDlg').showModal(); $('pInput').select();
+  }));
+  $('pNext').addEventListener('click', () => {
+    const v = $('pInput').value.trim();
+    if (!/^\d+$/.test(v) || +v <= 0) return err($('pErr'), '售價要是正整數');
+    if (+v === +cur.dataset.price) return err($('pErr'), '新售價和原售價一樣喔');
+    err($('pErr')); $('pOld').textContent = fmt(cur.dataset.price); $('pNew').textContent = fmt(v);
+    $('pStep1').hidden = true; $('pStep2').hidden = false;
+  });
+  $('pBack').addEventListener('click', () => { $('pStep1').hidden = false; $('pStep2').hidden = true; $('pInput').focus(); });
+  $('pOk').addEventListener('click', async () => {
+    $('pOk').disabled = true;
+    const r = await post(`/my-listings/${cur.dataset.id}/price`, { new_price: $('pInput').value });
+    $('pOk').disabled = false;
+    if (!r.ok) { $('pStep1').hidden = false; $('pStep2').hidden = true; return err($('pErr'), r.error); }
+    cur.dataset.price = r.new;
+    const row = $('row' + cur.dataset.id);
+    row.querySelector('.price-val').textContent = fmt(r.new);
+    row.querySelector('.act-deal').dataset.price = r.new;
+    $('priceDlg').close();
+  });
+
+  // 修改庫存
+  document.querySelectorAll('.act-stock').forEach(b => b.addEventListener('click', () => {
+    cur = b; $('sInput').value = b.dataset.stock; err($('sErr')); $('stockDlg').showModal();
+  }));
+  $('sOk').addEventListener('click', async () => {
+    const v = $('sInput').value.trim();
+    if (!/^\d+$/.test(v)) return err($('sErr'), '庫存不能是負數');
+    const r = await post(`/my-listings/${cur.dataset.id}/stock`, { stock: v });
+    if (!r.ok) return err($('sErr'), r.error);
+    if (r.status !== '已上架') return location.reload();
+    cur.dataset.stock = r.stock;
+    $('row' + cur.dataset.id).querySelector('.stock-label').textContent = `庫存 ${r.stock} 本`;
+    $('stockDlg').close();
+  });
+
+  // 改回草稿
+  document.querySelectorAll('.act-draft').forEach(b => b.addEventListener('click', () => { cur = b; $('draftDlg').showModal(); }));
+  $('dOk').addEventListener('click', async () => {
+    const r = await post(`/my-listings/${cur.dataset.id}/draft`);
+    if (r.ok) location.href = "{{ url_for('listing.mine', tab='草稿') }}";
+  });
+
+  // 完成交易
+  document.querySelectorAll('.act-deal').forEach(b => b.addEventListener('click', () => {
+    cur = b; err($('dlErr'));
+    const cands = JSON.parse(b.dataset.cands || '[]');
+    $('dlTitle').textContent = b.dataset.title;
+    const box = $('dlBuyers'); box.querySelectorAll('label').forEach(x => x.remove());
+    cands.forEach((c, i) => {
+      const lab = document.createElement('label');
+      lab.className = 'flex items-start gap-2.5 p-3 rounded-lg border border-border-warm hover:border-primary cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary-container/40';
+      lab.innerHTML = `<input type="radio" name="buyer" value="${c.buyer_id}" class="mt-1 text-primary focus:ring-primary" ${i === 0 ? 'checked' : ''}>
+        <span class="flex flex-col"><span class="font-label text-label-lg"></span><span class="text-body-sm text-on-surface-variant"></span></span>`;
+      lab.querySelector('.font-label').textContent = c.nickname + (c.school ? `（${c.school}${c.dept ? ' ' + c.dept : ''}）` : '');
+      lab.querySelector('.text-body-sm').textContent = `已確認面交：${c.meet}`;
+      box.appendChild(lab);
+    });
+    const none = !cands.length;
+    $('dlNoBuyer').hidden = !none; box.hidden = none; $('dlPriceWrap').hidden = none; $('dlOk').hidden = none;
+    $('dlPrice').value = b.dataset.price;   // 預設帶入刊登售價，可依現場議價修改
+    $('dlHint').textContent = b.dataset.list ? `預設為刊登售價，可依現場議價修改；不可高於新書定價 ${fmt(b.dataset.list)} 元` : '預設為刊登售價，可依現場議價修改';
+    $('dealDlg').showModal();
+  }));
+  $('dlOk').addEventListener('click', async () => {
+    const buyer = (document.querySelector('input[name=buyer]:checked') || {}).value;
+    const v = $('dlPrice').value.trim(), lp = +cur.dataset.list || 0;
+    if (!buyer) return err($('dlErr'), '請選擇買家');
+    if (!/^\d+$/.test(v) || +v <= 0) return err($('dlErr'), '成交價格要大於 0');
+    if (lp && +v > lp) return err($('dlErr'), `成交價格不可高於新書定價 ${fmt(lp)} 元`);
+    $('dlOk').disabled = true;
+    const r = await post(`/my-listings/${cur.dataset.id}/complete`, { buyer_id: buyer, deal_price: v });
+    $('dlOk').disabled = false;
+    if (!r.ok) return err($('dlErr'), r.error);
+    $('dealDlg').close(); $('dealDone').showModal();
+  });
+})();
+</script>
+{% endblock %}

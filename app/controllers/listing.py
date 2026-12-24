@@ -269,3 +269,77 @@ def _safe(endpoint, **kw):
         return url_for(endpoint, **kw)
     except Exception:
         return url_for('search.index')
+
+
+# ---------- 我的刊登 ----------
+@bp.route('/my-listings')
+@login_required
+def mine():
+    """我的刊登：依草稿、已上架、已售出分類（違規下架另外列出）。"""
+    tab = request.args.get('tab', '已上架')
+    rows = (Listing.query.filter_by(member_id=current_user.id)
+            .order_by(Listing.created_at.desc()).all())
+    groups = {k: [] for k in ('草稿', '已上架', '已售出', '違規下架')}
+    for l in rows:
+        groups[l.status].append(l)
+    if tab not in groups:
+        tab = '已上架'
+    from .trade import buyer_candidates
+    candidates = {l.id: buyer_candidates(l) for l in groups['已上架']}
+    from ..models import Transaction
+    deals = {l.id: Transaction.query.filter_by(listing_id=l.id).order_by(Transaction.dealt_at.desc()).all()
+             for l in rows if l.status in ('已上架', '已售出')}
+    return render_template('listing/mine.html', groups=groups, tab=tab, candidates=candidates,
+                           deals=deals, active_nav='listing.mine')
+
+
+def _my_listing(listing_id):
+    l = db.session.get(Listing, listing_id)
+    if l is None or l.member_id != current_user.id:
+        abort(404)
+    return l
+
+
+@bp.route('/my-listings/<int:listing_id>/price', methods=['POST'])
+@login_required
+def change_price(listing_id):
+    """修改售價(刊登ID, 新售價)：前端先顯示「原售價 → 新售價」確認畫面，確認後才送出。"""
+    l = _my_listing(listing_id)
+    if l.status not in ('草稿', '已上架'):
+        return _err('這筆刊登目前不能改價')
+    new_price = _to_int((request.get_json(silent=True) or {}).get('new_price'))
+    if new_price is None or new_price <= 0:
+        return _err('售價要是正整數')
+    old = l.price
+    l.change_price(new_price)
+    db.session.commit()
+    return jsonify({'ok': True, 'old': old, 'new': l.price})
+
+
+@bp.route('/my-listings/<int:listing_id>/stock', methods=['POST'])
+@login_required
+def change_stock(listing_id):
+    """修改庫存：改為 0 時自動變成「已售出」。"""
+    l = _my_listing(listing_id)
+    if l.status not in ('草稿', '已上架'):
+        return _err('這筆刊登目前不能修改庫存')
+    stock = _to_int((request.get_json(silent=True) or {}).get('stock'))
+    if stock is None or stock < 0:
+        return _err('庫存不能是負數')
+    l.stock = stock
+    if stock == 0:
+        l.status = '已售出'
+    db.session.commit()
+    return jsonify({'ok': True, 'stock': l.stock, 'status': l.status})
+
+
+@bp.route('/my-listings/<int:listing_id>/draft', methods=['POST'])
+@login_required
+def back_to_draft(listing_id):
+    """把已上架的商品改回草稿（買家就看不到了）。"""
+    l = _my_listing(listing_id)
+    if l.status != '已上架':
+        return _err('只有已上架的商品可以改回草稿')
+    l.save_draft()
+    db.session.commit()
+    return jsonify({'ok': True})
