@@ -3,3 +3,5 @@
 timeout = 90
 workers = 2
 threads = 4
+# 先在主程序建立網站（建資料表、建 demo 資料只跑一次），再分給兩個 worker，避免同時建表互相衝突
+preload_app = True
