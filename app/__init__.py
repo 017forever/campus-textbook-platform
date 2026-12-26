@@ -77,5 +77,9 @@ def create_app(config_class=Config):
         # Render 免費方案沒有終端機可以跑 seed_demo.py，所以用環境變數 SEED_DEMO=1 讓網站啟動時自動建立
         if os.environ.get('SEED_DEMO') == '1':
             seed_demo(os.environ.get('DEMO_PASSWORD') or 'demo1234')
+        # SEED_FAKE=1：同時加入展示用假資料（已加過會自動跳過；要刪除請在本機執行 python seed_fake.py --clear）
+        if os.environ.get('SEED_FAKE') == '1':
+            from .seed_fake import seed_fake
+            seed_fake(os.environ.get('DEMO_PASSWORD') or 'demo1234')
 
     return app
