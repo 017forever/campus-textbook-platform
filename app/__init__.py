@@ -1,13 +1,15 @@
 import os
+
+# 先讀取 .env，再載入設定（Config 會在 import 時讀環境變數，順序不能反過來）
+try:
+    from dotenv import load_dotenv
+    load_dotenv(override=True)
+except ImportError:
+    pass
+
 from flask import Flask
 from .config import Config
 from .extensions import db, login_manager
-
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
 
 
 def create_app(config_class=Config):
