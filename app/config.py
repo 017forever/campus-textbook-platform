@@ -1,12 +1,22 @@
 import os
+import re
+
+
+def _clean_db_url(raw):
+    """整理資料庫網址：容許從 Neon 複製時多帶了 DATABASE_URL=、引號、psql 指令或 +psycopg 等寫法。"""
+    s = (raw or '').strip()
+    m = re.search(r"postgres(?:ql)?(?:\+\w+)?://[^\s'\"]+", s)
+    if not m:
+        return s
+    s = m.group(0)
+    s = re.sub(r'^postgres(?:ql)?(?:\+\w+)?://', 'postgresql://', s)   # 統一用 psycopg2
+    return s
 
 
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-change-me')
-    _db = os.environ.get('DATABASE_URL', '')
-    # Render 給的網址開頭是 postgres://，SQLAlchemy 需要 postgresql://
-    if _db.startswith('postgres://'):
-        _db = 'postgresql://' + _db[len('postgres://'):]
+    # 網址開頭可能是 postgres://、postgresql+psycopg:// 等，統一改成 postgresql://（psycopg2）
+    _db = _clean_db_url(os.environ.get('DATABASE_URL', ''))
     SQLALCHEMY_DATABASE_URI = _db or 'sqlite:///campus_textbook.db'
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     # Neon 等雲端資料庫閒置會休眠、連線會被關掉；先檢查連線再用
