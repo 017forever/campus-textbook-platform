@@ -17,6 +17,8 @@ def create_app(config_class=Config):
     app.config.from_object(config_class)
 
     db.init_app(app)
+    from .security import init_csrf
+    init_csrf(app)                     # CSRF 防護
     login_manager.init_app(app)
 
     from .models import Member

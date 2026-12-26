@@ -5,7 +5,7 @@
 {% block form %}
 <h2 class="font-headline text-headline-md mb-1">建立帳號</h2>
 <p class="text-body-md text-on-surface-variant mb-5">同一個帳號可以買書也可以賣書</p>
-<form method="post" class="flex flex-col gap-4">
+<form method="post" class="flex flex-col gap-4"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
   {{ field('Email', 'email', 'email', form.get('email',''), errors.email, attrs='required autocomplete="email"') }}
   {{ field('暱稱', 'nickname', 'text', form.get('nickname',''), errors.nickname, hint='2～20 字，會顯示給買賣雙方', attrs='required') }}
   <div class="grid sm:grid-cols-2 gap-4">

@@ -28,7 +28,7 @@
       {% if l.status == '已上架' %}
       <button type="button" class="act-down {{ btn_danger }}" data-id="{{ l.id }}" data-title="{{ l.book.title }}">下架</button>
       {% else %}
-      <form method="post" action="{{ url_for('admin.restore', listing_id=l.id) }}"><button class="{{ btn_outline }}">恢復上架</button></form>
+      <form method="post" action="{{ url_for('admin.restore', listing_id=l.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="{{ btn_outline }}">恢復上架</button></form>
       {% endif %}
     </div>
   </article>
@@ -36,7 +36,7 @@
 </div>
 {% else %}<p class="text-body-md text-on-surface-variant py-8 text-center">沒有符合的商品。</p>{% endif %}
 <dialog id="downDlg" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-md w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
-  <form id="downForm" method="post" class="flex flex-col gap-4">
+  <form id="downForm" method="post" class="flex flex-col gap-4"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <h2 class="font-headline text-headline-sm">下架「<span id="dTitle"></span>」？</h2>
     <fieldset class="flex flex-wrap gap-2"><legend class="font-label text-label-md mb-2">違規原因 <span class="text-error">*</span></legend>
       {% for r in reasons %}<label class="cursor-pointer"><input type="radio" name="reason" value="{{ r }}" required class="sr-only peer">

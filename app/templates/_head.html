@@ -1,6 +1,23 @@
 <meta charset="UTF-8">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="{{ url_for('static', filename='img/mascot.png') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<script>
+// 所有同網站的 POST 請求自動帶上 CSRF token（SR016）
+(() => {
+  const token = document.querySelector('meta[name="csrf-token"]').content;
+  const orig = window.fetch;
+  window.fetch = (url, opt = {}) => {
+    const method = (opt.method || 'GET').toUpperCase();
+    const same = typeof url === 'string' && (url.startsWith('/') || url.startsWith(location.origin));
+    if (method !== 'GET' && same) {
+      opt.headers = opt.headers instanceof Headers ? opt.headers : new Headers(opt.headers || {});
+      opt.headers.set('X-CSRF-Token', token);
+    }
+    return orig(url, opt);
+  };
+})();
+</script>

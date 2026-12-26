@@ -16,7 +16,7 @@
 {% set show_form = edit or open_form or request.args.get('edit') == '0' %}
 {% if show_form %}
 {% set v = form if form else {} %}
-<form id="bookForm" method="post" action="{{ url_for('admin.save_book') }}" class="bg-surface-container-lowest border border-primary/40 rounded-xl p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+<form id="bookForm" method="post" action="{{ url_for('admin.save_book') }}" class="bg-surface-container-lowest border border-primary/40 rounded-xl p-5 grid grid-cols-1 sm:grid-cols-2 gap-4"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
   <h2 class="sm:col-span-2 font-title text-title-md">{{ '編輯書籍資料' if edit else '新增書籍資料' }}</h2>
   <input type="hidden" name="book_id" value="{{ edit.id if edit else '' }}">
   {% for k, label, val in [('isbn','ISBN',edit.isbn if edit else ''),('title','書名',edit.title if edit else ''),('author','作者',edit.author if edit else ''),('publisher','出版社',edit.publisher if edit else ''),('list_price','新書定價（元，可留空）',(edit.list_price or '') if edit else '')] %}
@@ -45,7 +45,7 @@
           <div class="flex flex-wrap justify-end gap-2">
             <a href="{{ url_for('admin.books', edit=b.id) }}#bookForm" class="{{ btn_plain }}">編輯</a>
             {% if b.review_status == '待審核' %}
-            <form method="post" action="{{ url_for('admin.review_book', book_id=b.id) }}"><input type="hidden" name="result" value="通過"><button class="{{ btn_primary }}">通過</button></form>
+            <form method="post" action="{{ url_for('admin.review_book', book_id=b.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="result" value="通過"><button class="{{ btn_primary }}">通過</button></form>
             <button type="button" class="act-reject {{ btn_danger }}" data-id="{{ b.id }}" data-title="{{ b.title }}">退回</button>
             {% endif %}
           </div>
@@ -58,7 +58,7 @@
   </table>
 </div>
 <dialog id="rejectDlg" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-md w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
-  <form id="rejectForm" method="post" class="flex flex-col gap-4">
+  <form id="rejectForm" method="post" class="flex flex-col gap-4"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <h2 class="font-headline text-headline-sm">退回「<span id="rTitle"></span>」？</h2>
     <input type="hidden" name="result" value="退回">
     <label class="flex flex-col gap-1.5"><span class="font-label text-label-md">退回原因 <span class="text-error">*</span>（賣家會在「我的刊登」看到）</span>

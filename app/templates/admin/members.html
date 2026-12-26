@@ -20,7 +20,7 @@
             {% if m.status == '正常' %}
             <button type="button" class="act-suspend {{ btn_danger }}" data-id="{{ m.id }}" data-name="{{ m.nickname }}">停權</button>
             {% else %}
-            <form method="post" action="{{ url_for('admin.change_member_status', member_id=m.id) }}" class="inline">
+            <form method="post" action="{{ url_for('admin.change_member_status', member_id=m.id) }}" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
               <input type="hidden" name="status" value="正常"><input type="hidden" name="q" value="{{ q }}">
               <button class="{{ btn_outline }}">解除停權</button></form>
             {% endif %}
@@ -32,7 +32,7 @@
   </table>
 </div>
 <dialog id="suspendDlg" class="bg-surface-container-lowest border border-border-warm rounded-xl p-6 max-w-md w-[calc(100%-2rem)] shadow-sm backdrop:bg-on-surface/40">
-  <form id="suspendForm" method="post" class="flex flex-col gap-4">
+  <form id="suspendForm" method="post" class="flex flex-col gap-4"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <h2 class="font-headline text-headline-sm">停權「<span id="sName"></span>」？</h2>
     <p class="text-body-sm text-on-surface-variant">停權後，這位會員會被登出且無法登入，他所有上架中的商品也會一起隱藏。</p>
     <input type="hidden" name="status" value="停權"><input type="hidden" name="q" value="{{ q }}">

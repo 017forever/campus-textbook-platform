@@ -9,7 +9,7 @@
 <div class="flex items-center gap-2 mb-4 px-3.5 py-2.5 rounded bg-error-container text-on-error-container text-body-md">
   <span class="material-symbols-outlined text-[18px]">error</span>{{ error }}</div>
 {% endif %}
-<form method="post" class="flex flex-col gap-4">
+<form method="post" class="flex flex-col gap-4"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
   {{ field('Email', 'email', 'email', request.form.get('email',''), attrs='required autofocus autocomplete="email"') }}
   {{ field('密碼', 'password', 'password', attrs='required autocomplete="current-password"') }}
   <button type="submit" class="mt-2 w-full py-3 rounded-full bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg">登入</button>
